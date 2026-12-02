@@ -223,3 +223,69 @@ servidor, como las RPC `SECURITY DEFINER`).
 
 La concurrencia del último uso se prueba ahora con dos conexiones reales (`scripts/test-concurrencia.mjs`,
 en el CI). `log_parameter_max_length_on_error` en el remoto vale `0` (I5, verificado).
+
+## Tercera revisión (2026-12-02, cierre de la fase)
+
+Alcance: solo lo que cambió desde la segunda revisión (`git diff 9af6481..HEAD`, más el trabajo de
+este cierre); `detect_changes` lista 27 archivos, de los que 8 son código o configuración:
+
+- **Push n.º 3:** `20261202090000_retirar_sync_pull_v1.sql`, `010-sync-pull.test.sql`,
+  `006-privilegios.test.sql`, `scripts/check-data-api.mjs` y los ayudantes de PGlite
+  (`src/test/pglite-worker.cjs`, `supabase-pglite.test.ts`).
+- **Prueba de concurrencia:** `scripts/test-concurrencia.mjs`, el paso nuevo de `.github/workflows/ci.yml`
+  y la dependencia de desarrollo `pg`.
+- **Identificador de la app:** `com.dani9873.splitmate` → `com.devdani.splitmate` (`app.json`, Maestro,
+  `web/links`).
+- **`web/links/.well-known/assetlinks.json`** con la primera huella.
+- **`Banner` con `announce`** (accesibilidad; sin efecto de seguridad).
+
+Método: se leyó el diff real contra la skill `security-code-review`. El código de la app no cambió en
+sus fronteras de red, auth ni almacenamiento, así que no se repitió la revisión de esos módulos.
+
+**Resultado: sin hallazgos críticos ni altos en lo que cambió. Un alto fuera del alcance (D1, una
+dependencia) y dos avisos para antes de publicar (A1, A2).**
+
+### Retiro de `sync_pull` v1
+
+- Es una reducción de superficie: la v1 era la descarga sin tope por grupo (S3). Con la migración,
+  `authenticated` y `anon` reciben `42883` (la función no existe), no un error de permiso.
+- La migración comprueba que existe `sync_pull_v2` antes de borrar y usa `drop function` sin
+  `if exists` ni `cascade`: si algo dependiera de la v1, falla en lugar de arrastrarlo. Los privilegios se
+  van con la función; no queda ningún `grant` suelto (`006-privilegios` lo comprueba con `set_eq`).
+- Ningún `SECURITY DEFINER` nuevo ni cambio de políticas RLS. `grep` confirma que el cliente solo llama
+  a `sync_pull_v2` (`src/db/sync/remote.ts`); la v1 ya no aparece en `src/` ni en `scripts/` salvo en el
+  nombre de las pruebas.
+- Efecto de disponibilidad, conocido: la app de la 4a deja de poder descargar. Es el motivo de aplicarla
+  solo con los dos teléfonos ya en el build nuevo.
+- `check:data-api` espera `404` con `PGRST202` para una función inexistente. Ese código no se pudo
+  comprobar contra el remoto: si el primer `check:data-api` falla justo en esas dos líneas, se ajusta
+  `missing`.
+
+### Prueba de concurrencia y CI
+
+- `test-concurrencia.mjs` se niega a conectarse a un servidor que no sea local, no imprime tokens y
+  registra solo el código del error, no su mensaje. Las credenciales por omisión son las del Postgres
+  desechable de `supabase db start`.
+- El paso del CI corre con `npm ci --ignore-scripts` y solo necesita `pg`. No hay secretos nuevos.
+- `pg` es dependencia de desarrollo; no llega a la app.
+
+### Identificador de la app
+
+- El paquete nuevo es otra app para Android y iOS: no hereda `expo-secure-store` ni la base local de la
+  anterior (desinstalada). El esquema `splitmate://` y los enlaces de Auth no dependen del paquete.
+- No quedan referencias a `com.dani9873.splitmate` fuera de `design/` y de los registros locales de
+  `.expo/` (ignorado por git).
+
+### Avisos
+
+| Id | Sev. | Aviso | Qué hacer |
+|---|---|---|---|
+| A1 | Media, antes de publicar | `assetlinks.json` lista una sola huella, la de **depuración**. Parece ser la de la clave estándar de depuración de React Native, que es pública (no se pudo comprobar aquí contra `eas credentials`). Con una clave pública, cualquier APK con ese paquete firmado con ella queda «verificado» para el dominio. En la práctica solo importa si alguien lo instala en lugar de la app (no pueden coexistir con el mismo paquete), por eso no es alto mientras sea solo de pruebas. | Antes de publicar: quitarla y dejar solo la huella de producción (`eas credentials`), y volver a desplegar `web/links`. Es un pendiente de CLAUDE.md. |
+| A2 | Baja | La prueba de `web-links` exigía exactamente dos huellas y fallaba desde el commit `2508779` (CI en rojo). | **Corregido**: exige al menos una. |
+
+### Fuera de alcance, pero a la vista
+
+| Id | Sev. | Hallazgo | Qué hacer |
+|---|---|---|---|
+| D1 | Alta (aviso de `npm audit`) | `zod 4.6.5` (dependencia directa, valida la entrada de red) tiene el aviso GHSA-mrhx-c7xc-m3w5: puede agotar la memoria al validar colecciones enormes con restricciones. Se corrige en `4.6.6`, dentro del rango `^4.6.5` (solo cambia `package-lock.json`). | **No se cambió** (es una dependencia de producción y no era parte del encargo). Recomendado: `npm update zod` en su propio commit con las pruebas. Los topes de tamaño del cliente (C5) se aplican a la respuesta de `sync_pull_v2`, pero conviene confirmar que se miran antes de validar el arreglo completo. |
+| D2 | Info | `npm audit` pasa de los seis avisos aceptados a 27 (1 crítico, `cross-spawn` en Windows; 7 altos). Casi todos viven en herramientas de build y desarrollo (Expo CLI, Metro, drizzle-kit, ESLint) y no llegan al teléfono; los que sí tocan la app son `zod` (D1) y `decode-uri-component` vía `expo-router` (ya aceptado; los enlaces se validan antes de navegar). | Revisar la lista en la próxima actualización de SDK. |

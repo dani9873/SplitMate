@@ -143,26 +143,22 @@ src/
 
   La caída al abrir un enlace ya se verificó con un enlace simulado
   (`design/fase-3/crash-migracion-0003.md`).
-- **Fase 4b: acceso del creador.** Desde la Fase 4a, el creador de un grupo siempre tiene acceso a
-  él en RLS (`private.can_access_group`), aunque no tenga un miembro vinculado: así se suben los
-  grupos sin "yo". Cuando existan invitaciones y expulsiones, el acceso debe pasar a depender de la
-  membresía, o un creador expulsado seguiría viendo el grupo (`design/fase-4a/diseno.md`).
-  Hasta entonces, el creador lee, edita y borra todo el grupo, agrega `owner` y puede borrar a
-  cualquier miembro, y cualquier miembro activo puede borrar a otro (lo deja sin acceso). Además, un
-  miembro que no es el creador no puede desvincular su "soy yo" ni borrarse: da `forbidden`.
-  Detalle en `design/fase-4a/revision-seguridad.md`.
-- **Pendientes de la revisión de seguridad de la Fase 4a** (`design/fase-4a/revision-seguridad.md`):
-  - `sync_pull` sin tope de filas por grupo ni cupos de grupos o filas (S3), y la página sin tope en
-    el cliente (C5);
-  - el cliente aplica por `id` sin comparar grupo ni gasto (C4);
+- **Pendientes de la revisión de seguridad de la Fase 4a** (`design/fase-4a/revision-seguridad.md`).
+  Cerrados en la 4b: topes y cupos (S3, con el retiro de `sync_pull` v1 en el push n.º 3), página con
+  tope en el cliente (C5) y comparación de grupo y gasto al aplicar (C4). Siguen abiertos:
   - borradores de conflicto de grupos que ya no están (C6);
   - valorar bloquear `ACCESS_WIFI_STATE` de expo-network (K2, con build);
   - fijar las acciones del CI por SHA (K3);
   - revisar en el panel si pg_graphql está activo y apagarlo si no se usa.
-- **Sincronización: S3, `sync_pull` sin tope por grupo.** Un grupo con muchísimas filas se baja
-  entero en una página (el primero entra siempre), y no hay cupos de grupos ni de filas por cuenta.
-  Poner topes y cupos en el servidor y en el cliente antes de abrir la app a más personas (detalle
-  en `design/fase-4a/revision-seguridad.md`, S3 y C5).
+- **Antes de publicar: quitar la huella de depuración de `web/links/.well-known/assetlinks.json`.**
+  Hoy lista solo la huella de depuración (parece la clave estándar de React Native, pública). Dejar
+  solo la de producción (`eas credentials`), volver a desplegar `web/links` y comprobar con
+  `adb shell pm get-app-links com.devdani.splitmate` (A1 en `design/fase-4b/revision-seguridad.md`).
+- **Actualizar `zod` a 4.6.6 o más.** Aviso de `npm audit` de severidad alta (agotamiento de memoria con
+  colecciones enormes). Es un cambio de parche dentro de `^4.6.5`; hacerlo en su propio commit, con las
+  pruebas (D1 en `design/fase-4b/revision-seguridad.md`).
+- **Fase 4c: Realtime.** Movido desde la 4b: que los cambios de otro miembro lleguen sin esperar al
+  siguiente ciclo de sincronización.
 - **Cambiar la contraseña de `prueba1@splitmate.test`.** Es la cuenta de `npm run check:data-api`;
   la contraseña se usó en las pruebas de la Fase 4a. Cambiarla (la da el usuario; no va en el repo).
 - **Fila «Un cambio por subir» sin reproducir.** En la prueba del teléfono apareció esa fila en la
@@ -184,7 +180,8 @@ src/
   sprintf-js, postcss-selector-parser y uuid viven en herramientas de build y desarrollo
   (Metro, Expo CLI, Tailwind y el prebuild de iOS) y no llegan al teléfono;
   decode-uri-component es el punto anterior. Ninguno se corrige sin `npm audit fix --force`,
-  que rompería la alineación con Expo SDK 57. Revisar en cada actualización de SDK.
+  que rompería la alineación con Expo SDK 57. Revisar en cada actualización de SDK. Al 2026-12-02 `npm audit` da 27 avisos (1 crítico, 7 altos);
+  salvo `zod` (ver arriba), son de herramientas de build y desarrollo.
 - **Skills de CLAUDE.md: resuelto.** No estaban sincronizadas durante la Fase 0. Desde su cierre
   están disponibles, y en la Fase 1 se usaron brainstorming, writing-plans,
   test-driven-development, backend-api-database, security-code-review y
@@ -219,14 +216,16 @@ src/
   Hoy no afecta (`delete-account` solo usa `auth.admin`). En la fase de sincronización, quitárselos
   también en una migración (privilegio mínimo, repo igual al remoto) o devolvérselos si un proceso
   del servidor los necesita.
-- **Idea futura: ayuda en la app.** Botón «?» de ayuda en los formularios (p. ej. «Dividir entre»)
-  y un manual de uso.
+- **Idea futura: ayuda en la app.** Botón «?» de ayuda en los formularios, empezando por «Dividir
+  entre», y un manual de uso.
 - **MFA.** Supabase Auth admite un segundo factor (TOTP). Ofrecerlo en Ajustes, al menos
   como opción, antes de la publicación.
 - **CAPTCHA en el registro si hay abuso.** Supabase admite hCaptcha y Cloudflare Turnstile en
   registro, inicio de sesión y recuperación. Activarlo si aparecen registros automatizados;
   hasta entonces bastan los límites de intentos de Auth.
-- **SMTP propio antes de invitar a otras personas.** El correo integrado de Supabase solo
+- **SMTP propio antes de invitar a otras personas (requiere comprar un dominio).** Un proveedor SMTP
+  (Brevo) pide un dominio propio verificado, y los enlaces de invitación hoy salen de
+  `splitmate-links.pages.dev`. El correo integrado de Supabase solo
   envía a miembros de la organización y unos pocos por hora. Antes de que otras personas se
   registren, configurar un proveedor SMTP (Resend, Brevo u otro) y subir el límite de envíos.
   Sin SMTP, el panel no deja editar las plantillas: los correos son los predeterminados (solo el
@@ -243,7 +242,7 @@ src/
 - [x] Fase 2 — Pantallas del MVP: grupos, miembros, gastos, ingresos, transferencias, saldos y actividad (PR #3 integrado en `main`)
 - [x] Fase 3 — Cuentas y nube con Supabase: login obligatorio, esquema en Postgres con RLS, sin sincronizar todavía (PR #4 integrado en `main`; antes de probar la Fase 4 con otra persona, las dos pruebas manuales de "Pendientes técnicos")
 - [x] Fase 4a — Sincronización offline-first (PR #5 integrado en `main`): servidor, motor, pantallas, correcciones tras la prueba en el teléfono y toques repetidos. **COMPLETA**, verificada en el teléfono (S24 Ultra y Poco X3) y con el CI en verde.
-- [ ] Fase 4b — En curso (rama `fase-4b-invitaciones`). Hecho: acceso por membresía, `sync_pull_v2` y cupos (en el remoto, push n.º 1); servidor de invitaciones (migración `20261019090000_invitaciones.sql` lista y probada, **sin subir**: push n.º 2 espera aprobación); cliente completo (base local 0005, motor con `sync_pull_v2`, permisos y acceso perdido, enlaces de entrada, invitar y unirse, doble toque a 300 ms). Falta: push n.º 2, dominio y huellas para los enlaces, Brevo (SMTP), builds y pruebas en el teléfono con dos cuentas, revisión de seguridad final, push n.º 3 (retirar `sync_pull` v1) y el PR. Realtime pasa a la Fase 4c. Detalle en `design/fase-4b/` (`progreso.md`, `resumen-nocturno.md`) y en "Pendientes técnicos".
+- [ ] Fase 4b — Invitaciones y acceso por membresía (rama `fase-4b-invitaciones`): **código completo y probado en teléfono (dos teléfonos, dos cuentas, 2026-12-02); pendiente el push n.º 3 (retirar `sync_pull` v1) y el merge**. En el remoto: acceso por membresía, `sync_pull_v2`, cupos e invitaciones (pushes n.º 1 y 2). El push n.º 3 (`20261202090000_retirar_sync_pull_v1.sql`) está en la rama y lo aplica el usuario. Faltan también: las dos pruebas manuales de la Fase 3, SMTP propio, la huella de producción y el PR (en borrador). Detalle en `design/fase-4b/` (`progreso.md`, `revision-seguridad.md`) y en "Pendientes técnicos".
 
 ## Exploración de código
 
