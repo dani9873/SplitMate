@@ -84,7 +84,6 @@ select set_eq(
     'private.shares_group_with(uuid)',
     -- sync_push es SECURITY INVOKER: authenticated ejecuta también todo lo que ella llama.
     'sync_push(jsonb)',
-    'sync_pull(jsonb,integer)',
     'sync_pull_v2(jsonb,integer)',
     'leave_group(uuid)',
     'remove_access(uuid,uuid)',

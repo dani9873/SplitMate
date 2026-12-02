@@ -63,7 +63,9 @@ describe('servidor de prueba con PGlite', () => {
         `select routine_name from information_schema.routines where routine_schema = 'public'`,
       )
     ).map((row) => row.routine_name);
-    expect(functions).toEqual(expect.arrayContaining(['sync_push', 'sync_pull']));
+    expect(functions).toEqual(expect.arrayContaining(['sync_push', 'sync_pull_v2']));
+    // La descarga v1 se retiró en la Fase 4b (push n.º 3): ya no debe existir.
+    expect(functions).not.toContain('sync_pull');
   });
 
   it('query corre como postgres', async () => {

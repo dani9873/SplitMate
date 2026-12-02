@@ -15,7 +15,6 @@ const SUPABASE_DIR = path.join(__dirname, '..', '..', 'supabase');
 // Las RPC que el servidor de prueba deja llamar, con el tipo SQL de cada argumento.
 const RPC_SIGNATURES = {
   sync_push: { p_mutations: 'jsonb' },
-  sync_pull: { p_cursors: 'jsonb', p_max_rows: 'integer' },
   sync_pull_v2: { p_cursors: 'jsonb', p_max_rows: 'integer' },
   create_invitation: { p_group_id: 'uuid', p_expires_hours: 'integer', p_max_uses: 'integer' },
   preview_invitation: { p_token: 'text' },
