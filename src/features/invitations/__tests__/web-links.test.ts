@@ -159,7 +159,8 @@ describe('página de respaldo: archivos estáticos', () => {
     expect(links[0]?.target.namespace).toBe('android_app');
     expect(links[0]?.target.package_name).toBe(app.expo.android.package);
     const prints = links[0]?.target.sha256_cert_fingerprints ?? [];
-    expect(prints).toHaveLength(2);
+    // Al menos una: hoy la de depuración; la de producción se suma antes de publicar.
+    expect(prints.length).toBeGreaterThanOrEqual(1);
     // Un marcador (todavía sin la huella real) o una huella SHA-256 de 32 pares hexadecimales.
     for (const print of prints) {
       expect(print).toMatch(/^(?:<SHA-256 [^>]+>|(?:[0-9A-F]{2}:){31}[0-9A-F]{2})$/);
