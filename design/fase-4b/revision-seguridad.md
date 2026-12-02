@@ -303,9 +303,12 @@ build que npm cuenta como producción».
 
 | Conjunto | Total | Moderados | Altos | Críticos |
 |---|---|---|---|---|
-| `npm audit` completo | 27 → 26 | 19 | 7 → 6 | 1 |
-| `npm audit --omit=dev` (antes de actualizar `zod`) | 19 | 10 | 8 | 1 |
-| `npm audit --omit=dev` (ahora) | 18 | 10 | 7 | 1 |
+| `npm audit` completo | 27 | 19 | 7 | 1 |
+| `npm audit --omit=dev` | 18 | 10 | 7 | 1 |
+
+Los totales no bajaron al actualizar `zod`: `npm audit` cuenta por paquete, y sigue marcando una segunda
+copia, `zod@3.25.76`, anidada dentro de `@expo/cli` (herramienta de build; la copia de la app es la 4.6.7 y ya
+no está marcada). Esa copia la fija Expo.
 
 ### Lo que viaja en la app
 
