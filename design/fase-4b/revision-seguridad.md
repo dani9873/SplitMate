@@ -289,3 +289,47 @@ dependencia) y dos avisos para antes de publicar (A1, A2).**
 |---|---|---|---|
 | D1 | Alta (aviso de `npm audit`) | `zod 4.6.5` (dependencia directa, valida la entrada de red) tiene el aviso GHSA-mrhx-c7xc-m3w5: puede agotar la memoria al validar colecciones enormes con restricciones. Se corrige en `4.6.6`, dentro del rango `^4.6.5` (solo cambia `package-lock.json`). | **No se cambió** (es una dependencia de producción y no era parte del encargo). Recomendado: `npm update zod` en su propio commit con las pruebas. Los topes de tamaño del cliente (C5) se aplican a la respuesta de `sync_pull_v2`, pero conviene confirmar que se miran antes de validar el arreglo completo. |
 | D2 | Info | `npm audit` pasa de los seis avisos aceptados a 27 (1 crítico, `cross-spawn` en Windows; 7 altos). Casi todos viven en herramientas de build y desarrollo (Expo CLI, Metro, drizzle-kit, ESLint) y no llegan al teléfono; los que sí tocan la app son `zod` (D1) y `decode-uri-component` vía `expo-router` (ya aceptado; los enlaces se validan antes de navegar). | Revisar la lista en la próxima actualización de SDK. |
+
+## Dependencias (2026-12-02)
+
+Triage de `npm audit` hecho después de actualizar `zod`. Método: `npm audit --omit=dev --json`, y para cada
+aviso alto o crítico, `npm ls <paquete> --omit=dev` para ver quién lo trae y `npm view` para ver si hay
+una versión corregida dentro del rango de Expo SDK 57. No se usó `npm audit fix --force`.
+
+**Aviso sobre `--omit=dev`:** `expo` está en `dependencies`, así que ese listado incluye toda su cadena de
+herramientas (`@expo/cli`, Metro, el servidor de desarrollo). Eso **no** es lo que se empaqueta en la app:
+Metro solo incluye lo que el código importa. Por eso abajo se separa «viaja en la app» de «herramienta de
+build que npm cuenta como producción».
+
+| Conjunto | Total | Moderados | Altos | Críticos |
+|---|---|---|---|---|
+| `npm audit` completo | 27 → 26 | 19 | 7 → 6 | 1 |
+| `npm audit --omit=dev` (antes de actualizar `zod`) | 19 | 10 | 8 | 1 |
+| `npm audit --omit=dev` (ahora) | 18 | 10 | 7 | 1 |
+
+### Lo que viaja en la app
+
+| Paquete | Sev. | Ruta | ¿Arreglo compatible? | Estado |
+|---|---|---|---|---|
+| `zod` 4.6.5 (raíz) | Alta | dependencia directa | **Sí**: 4.6.7, dentro de `^4.6.5` | **Aplicado** (commit propio; solo `package-lock.json`; tsc, lint y Jest en verde). |
+| `decode-uri-component` 0.2.2 y `query-string` 7.1.3 | Alta | `expo-router` → `query-string@7` → `decode-uri-component@^0.2.2` | **No.** Todas las versiones de `expo-router` 57.x (hasta 57.0.32) piden `query-string ^7.1.3`, y 7.1.3 es la última 7.x. El arreglo está en `decode-uri-component 0.5.1`, fuera de `^0.2.2`; `npm` solo ofrece `expo-router@58` (mayor, otro SDK). | **Aceptado**, ya estaba en CLAUDE.md. Impacto: denegación de servicio (CPU) si se decodifica una URL con porcentajes malformados. Mitigado: `app/+native-intent.tsx` valida con zod/regex tamaño y formato del enlace antes de que Expo Router lo interprete (tests en `web-links` e invitaciones). Salida si se quiere cerrar: un `overrides` a `decode-uri-component@0.5.1`, que no es un parche ni un menor y exige probar la navegación; mejor esperar a SDK 58. |
+| `fast-uri` 3.1.8 | Moderada | `@hookform/resolvers` → `ajv` → `fast-uri` | Sí (npm lo marca como arreglable sin ruptura) | No se tocó: no es alto ni crítico, y la app no importa el resolver de `ajv` (Metro no lo empaqueta). Revisar con la próxima actualización. |
+
+No hay otro aviso alto o crítico que viaje en la app.
+
+### Solo desarrollo o build (npm los cuenta como producción por venir de `expo`)
+
+Se documentan, no se aplican.
+
+| Paquete | Sev. | Quién lo trae | Nota |
+|---|---|---|---|
+| `cross-spawn` 7.0.6 | **Crítica** | `@expo/spawn-async` (vía `expo-splash-screen` → `@expo/image-utils`) y `@react-native/debugger-shell` | Inyección de comandos al lanzar `.bat` en Windows. Solo en la PC de quien compila; arreglo no rupturista disponible en el árbol de Expo. |
+| `ws` 7.5.13 / 8.22.0 | Alta | Metro, `@react-native/dev-middleware`, `@expo/cli` | Servidor de desarrollo. |
+| `node-forge` 1.4.0 | Alta | `@expo/cli` → `@expo/code-signing-certificates` | Firma de actualizaciones en el CLI. |
+| `@expo/cli` (por su `zod@3` anidado) | Alta | `expo` | Herramienta; el `zod` de la app ya está corregido. |
+| `terser`, `glob`, `minimatch`, `uuid@7` y `xcode` (prebuild de iOS), `postcss-selector-parser` (Tailwind) | Moderada | `expo`, `expo-router`, `react-native`, `expo-splash-screen`, `tailwindcss` | Herramientas de build. No se trazó cada moderado uno por uno más allá de su ruta superior. |
+| `@typescript-eslint/*`, `drizzle-kit`, `esbuild`, `@esbuild-kit/*` | Moderada | Desarrollo | Linter y generador de migraciones. |
+
+### Pendiente
+- Volver a correr este triage en cada actualización de SDK (CLAUDE.md). La salida real para
+  `decode-uri-component` es SDK 58.
