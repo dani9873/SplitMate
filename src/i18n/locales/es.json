@@ -826,5 +826,89 @@
       "revokeMessage": "Quien lo tenga ya no podrá usarlo. Quienes ya entraron siguen en el grupo.",
       "revokeConfirm": "Revocar"
     }
+  },
+  "help": {
+    "buttonLabel": "Ayuda: {{topic}}",
+    "entryType": {
+      "title": "Tipos de movimiento",
+      "expense": "Alguien pagó algo para el grupo. Ejemplo: Ana paga la cena de tres.",
+      "income": "Entró dinero que es del grupo. Ejemplo: devuelven el depósito del alquiler.",
+      "transfer": "Una persona le da dinero a otra, por ejemplo para devolverle lo que debe. SplitMate solo lo anota: no mueve dinero."
+    },
+    "entryCurrency": {
+      "title": "Moneda del movimiento",
+      "text": "Elige la moneda en la que se pagó. Si no es la del grupo, te pedimos la tasa de cambio y los saldos se calculan en la moneda del grupo."
+    },
+    "exchangeRate": {
+      "title": "Tasa de cambio",
+      "text": "Cuánto vale 1 unidad de la moneda del movimiento en la moneda del grupo. Ejemplo: si 1 EUR fueron 1.10 USD, escribe 1.10.",
+      "manual": "SplitMate no consulta tasas: escribe la que usaste. Queda guardada con el movimiento."
+    },
+    "category": {
+      "title": "Categorías",
+      "text": "Sirven para reconocer de qué fue cada movimiento. Es opcional: toca otra vez la elegida para quitarla."
+    },
+    "payer": {
+      "title": "Pagó",
+      "text": "Quien puso el dinero. No tiene que ser parte de la división.",
+      "multiple": "Si pagaron entre varios, activa «Varios pagadores» y escribe cuánto puso cada uno. La suma debe dar el total."
+    },
+    "receiver": {
+      "title": "Recibió",
+      "text": "Quien tiene ahora el dinero que entró.",
+      "multiple": "Si lo recibieron entre varios, activa «Varios receptores» y escribe cuánto tiene cada uno. La suma debe dar el total."
+    },
+    "split": {
+      "title": "Formas de dividir",
+      "equalTitle": "Igual",
+      "equal": "Lo mismo para cada persona marcada. Ejemplo: 10.00 entre 3 da 3.34, 3.33 y 3.33.",
+      "exactTitle": "Montos",
+      "exact": "Escribes cuánto le toca a cada una. Ejemplo: de 50, 30 y 20. Deben sumar el total.",
+      "percentageTitle": "Porcentajes (%)",
+      "percentage": "Cada persona toma un porcentaje y deben sumar 100. Ejemplo: de 80, 75 % son 60 y 25 % son 20.",
+      "sharesTitle": "Partes",
+      "shares": "Quien tiene más partes paga más. Ejemplo: de 90, con 2 partes y 1 parte, tocan 60 y 30.",
+      "rounding": "Si no da exacto, los centavos que sobran se reparten de uno en uno. La suma siempre es el total."
+    },
+    "groupCurrency": {
+      "title": "Moneda del grupo",
+      "text": "En ella se calculan los saldos. Cada movimiento puede estar en otra moneda, con su tasa de cambio.",
+      "locked": "Cuando el grupo ya tiene movimientos, no se puede cambiar."
+    },
+    "inviteLink": {
+      "title": "Enlaces de invitación",
+      "linkTitle": "Qué es el enlace",
+      "link": "Una dirección para entrar a este grupo. Cualquiera que la tenga puede usarla: compártela solo con quien quieras que entre.",
+      "noAccountTitle": "Miembros sin cuenta",
+      "noAccount": "Son personas anotadas por su nombre que todavía no usan la app. Ya cuentan en gastos y saldos. Al entrar con el enlace pueden elegir su nombre."
+    },
+    "inviteDuration": {
+      "title": "Vencimiento",
+      "text": "Pasado ese tiempo, el enlace deja de servir y hay que crear otro. Quienes ya entraron siguen en el grupo.",
+      "revoke": "Si quieres cortarlo antes, revócalo en la lista de enlaces."
+    },
+    "inviteUses": {
+      "title": "Usos y estados",
+      "uses": "Cada enlace admite hasta 10 usos: se gasta uno por cada persona que entra con él.",
+      "statuses": "Vigente sirve; vencido se pasó de fecha; agotado ya no tiene usos; revocado se anuló.",
+      "again": "«Compartir de nuevo» solo aparece en el teléfono que creó el enlace."
+    },
+    "whoAreYou": {
+      "title": "¿Quién eres?",
+      "existing": "Si tu nombre está en la lista, elígelo: los gastos y saldos anotados con ese nombre pasan a ser tuyos.",
+      "new": "Si no está, elige «Soy alguien nuevo»: entras sin movimientos anteriores."
+    },
+    "balances": {
+      "title": "Saldos",
+      "owed": "«Le deben»: puso más de lo que le tocaba.",
+      "owes": "«Debe»: le tocaba más de lo que puso.",
+      "how": "Se calculan con todos los gastos, ingresos y transferencias del grupo, en la moneda del grupo."
+    },
+    "settlement": {
+      "title": "Transferencias sugeridas",
+      "few": "Para quedar a mano con la menor cantidad de pagos posible. Por eso puede que le pagues a alguien con quien no compartiste ese gasto.",
+      "example": "Ejemplo: si Ana le debe 10 a Beto y Beto le debe 10 a Carla, basta con que Ana le pague 10 a Carla.",
+      "markPaid": "«Marcar como pagada» anota la transferencia cuando ya se pagaron por fuera. SplitMate no mueve dinero."
+    }
   }
 }
