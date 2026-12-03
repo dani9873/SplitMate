@@ -11,6 +11,7 @@ import { Button, GroupAvatar, IconButton, Input, Screen, Text } from '@/ui';
 
 import { CurrencyField, CurrencyPicker } from '../currency';
 import { describeError } from '../errors/describe-error';
+import { HelpTopic } from '../help';
 import { ScreenHeader } from '../navigation';
 import { AppearancePicker } from './AppearancePicker';
 import { createGroupFormSchema, otherMemberNames, type CreateGroupForm } from './group-form';
@@ -94,6 +95,7 @@ export function CreateGroupScreen() {
       <CurrencyField
         testID="group-currency"
         label={t('groups.form.currency')}
+        accessory={<HelpTopic topic="groupCurrency" />}
         value={currency}
         hint={t('groups.form.currencyHint')}
         onPress={() => setPickingCurrency(true)}
