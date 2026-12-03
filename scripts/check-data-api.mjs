@@ -1,16 +1,20 @@
 // Comprueba por REST, contra el proyecto de Supabase, los privilegios de la Data API: anon sin
 // acceso a ninguna tabla ni RPC, y authenticated con los suyos (lee las tablas, crea y lee su
-// perfil, no ve ni crea perfiles ajenos, no borra filas, ejecuta sync_pull y sync_push, no escribe
-// en change_log y no escribe en los grupos fuera de sync_push). Detecta lo que pgTAP no ve: cambios
+// perfil, no ve ni crea perfiles ajenos, no borra filas, ejecuta sync_pull, sync_pull_v2 y sync_push,
+// lee group_access sin escribirla, no escribe en change_log, no escribe en los grupos fuera de
+// sync_push, no sale ni quita el acceso a un grupo ajeno y no crea, lista ni revoca enlaces de
+// invitación ajenos; con un token inventado recibe SMINV). Detecta lo que pgTAP no ve: cambios
 // hechos en el remoto fuera de las migraciones (design/fase-3/data-api-privilegios.md). Correr
 // después de cada `supabase db push`.
 //
 // Uso: npm run check:data-api
 // - URL y clave publicable: EXPO_PUBLIC_SUPABASE_URL y EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY (.env).
-// - Usuario de prueba confirmado y sin grupos: SPLITMATE_TEST_EMAIL (por omisión
-//   prueba1@splitmate.test) y SPLITMATE_TEST_PASSWORD. Si falta la contraseña, la pide sin
+// - Usuario de prueba confirmado y sin grupos: SPLITMATE_TEST_EMAIL (correo real; por omisión
+//   prueba1@splitmate.test, que Supabase no acepta) y SPLITMATE_TEST_PASSWORD. Si falta la contraseña, la pide sin
 //   mostrarla. Ni la contraseña ni el token se imprimen ni se guardan.
-import { randomUUID } from 'node:crypto';
+// - Gasta 2 de los 10 intentos fallidos por hora de la cuenta de prueba (vista previa y aceptar con un token
+//   inventado): no la corras más de unas pocas veces seguidas. El token inventado no se imprime.
+import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 
 const TABLES = [
@@ -23,6 +27,7 @@ const TABLES = [
   'expense_splits',
   'transfers',
   'change_log',
+  'group_access',
 ];
 
 if (existsSync('.env')) process.loadEnvFile('.env');
@@ -62,8 +67,9 @@ function askHidden(label) {
   });
 }
 
-async function request(method, path, { token, body, prefer } = {}) {
+async function request(method, path, { token, body, prefer, profile } = {}) {
   const headers = { apikey: key };
+  if (profile) headers['Accept-Profile'] = profile;
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (prefer) headers.Prefer = prefer;
@@ -90,6 +96,8 @@ const check = (name, ok, detail) => {
 const describe = (r) => [r.status, r.json?.code, r.json?.message].filter(Boolean).join(' ');
 // PostgREST responde 401 a anon y 403 a authenticated cuando falta un privilegio o lo frena RLS.
 const denied = (r) => (r.status === 401 || r.status === 403) && r.json?.code === '42501';
+// La función ya no existe: PostgREST responde 404 con PGRST202 (ni siquiera la reconoce).
+const missing = (r) => r.status === 404 && r.json?.code === 'PGRST202';
 
 let password = process.env.SPLITMATE_TEST_PASSWORD;
 if (!password) {
@@ -110,9 +118,32 @@ const anonInsert = await request('POST', '/rest/v1/profiles', {
 });
 check('no inserta en profiles', denied(anonInsert), describe(anonInsert));
 const anonPull = await request('POST', '/rest/v1/rpc/sync_pull', { body: { p_cursors: {} } });
-check('no ejecuta sync_pull', denied(anonPull), describe(anonPull));
+check('sync_pull (v1) ya no existe', missing(anonPull), describe(anonPull));
 const anonPush = await request('POST', '/rest/v1/rpc/sync_push', { body: { p_mutations: [] } });
 check('no ejecuta sync_push', denied(anonPush), describe(anonPush));
+
+const anonPullV2 = await request('POST', '/rest/v1/rpc/sync_pull_v2', { body: { p_cursors: {} } });
+check('no ejecuta sync_pull_v2', denied(anonPullV2), describe(anonPullV2));
+const anonLeave = await request('POST', '/rest/v1/rpc/leave_group', {
+  body: { p_group_id: randomUUID() },
+});
+check('no ejecuta leave_group', denied(anonLeave), describe(anonLeave));
+const anonRemove = await request('POST', '/rest/v1/rpc/remove_access', {
+  body: { p_group_id: randomUUID(), p_user_id: randomUUID() },
+});
+check('no ejecuta remove_access', denied(anonRemove), describe(anonRemove));
+
+const INVITATION_RPC = [
+  ['create_invitation', { p_group_id: randomUUID() }],
+  ['preview_invitation', { p_token: 'x' }],
+  ['accept_invitation', { p_token: 'x', p_member_id: randomUUID() }],
+  ['revoke_invitation', { p_invitation_id: randomUUID() }],
+  ['list_invitations', { p_group_id: randomUUID() }],
+];
+for (const [name, body] of INVITATION_RPC) {
+  const r = await request('POST', `/rest/v1/rpc/${name}`, { body });
+  check(`no ejecuta ${name}`, denied(r), describe(r));
+}
 
 console.log(`authenticated (${email})`);
 const login = await request('POST', '/auth/v1/token?grant_type=password', {
@@ -159,11 +190,7 @@ try {
   check('no borra filas', denied(remove), describe(remove));
 
   const pull = await request('POST', '/rest/v1/rpc/sync_pull', { token, body: { p_cursors: {} } });
-  check(
-    'ejecuta sync_pull (sin grupos)',
-    pull.status === 200 && Array.isArray(pull.json?.groups) && pull.json.groups.length === 0,
-    describe(pull),
-  );
+  check('sync_pull (v1) ya no existe (authenticated)', missing(pull), describe(pull));
   const push = await request('POST', '/rest/v1/rpc/sync_push', {
     token,
     body: { p_mutations: [] },
@@ -173,6 +200,94 @@ try {
     push.status === 200 && Array.isArray(push.json) && push.json.length === 0,
     describe(push),
   );
+  const pullV2 = await request('POST', '/rest/v1/rpc/sync_pull_v2', {
+    token,
+    body: { p_cursors: {} },
+  });
+  check(
+    'ejecuta sync_pull_v2 (sin grupos)',
+    pullV2.status === 200 &&
+      Array.isArray(pullV2.json?.groups) &&
+      pullV2.json.groups.length === 0 &&
+      Array.isArray(pullV2.json?.lost) &&
+      pullV2.json.lost.length === 0,
+    describe(pullV2),
+  );
+  const accessRead = await request('GET', '/rest/v1/group_access?select=*', { token });
+  check(
+    'lee group_access (vacía: no tiene grupos)',
+    accessRead.status === 200 && Array.isArray(accessRead.json) && accessRead.json.length === 0,
+    describe(accessRead),
+  );
+  const accessInsert = await request('POST', '/rest/v1/group_access', {
+    token,
+    body: { group_id: randomUUID(), user_id: me, role: 'owner' },
+  });
+  check('no inserta en group_access', denied(accessInsert), describe(accessInsert));
+  const accessUpdate = await request('PATCH', `/rest/v1/group_access?user_id=eq.${me}`, {
+    token,
+    body: { role: 'owner' },
+  });
+  check('no edita group_access', denied(accessUpdate), describe(accessUpdate));
+  const accessDelete = await request('DELETE', `/rest/v1/group_access?user_id=eq.${me}`, { token });
+  check('no borra de group_access', denied(accessDelete), describe(accessDelete));
+  const leave = await request('POST', '/rest/v1/rpc/leave_group', {
+    token,
+    body: { p_group_id: randomUUID() },
+  });
+  check('no sale de un grupo donde no tiene acceso (forbidden)', denied(leave), describe(leave));
+  const removeOther = await request('POST', '/rest/v1/rpc/remove_access', {
+    token,
+    body: { p_group_id: randomUUID(), p_user_id: randomUUID() },
+  });
+  check(
+    'no quita el acceso en un grupo ajeno (forbidden)',
+    denied(removeOther),
+    describe(removeOther),
+  );
+  // Un token inventado: la respuesta es { error: SMINV } con estado 200, igual que para un token
+  // vencido o revocado. Cuenta como 1 intento (y aceptar, otro) fallido de la hora.
+  const invented = await request('POST', '/rest/v1/rpc/preview_invitation', {
+    token,
+    body: { p_token: randomBytes(32).toString('base64url') },
+  });
+  check(
+    'preview_invitation con un token inventado responde SMINV',
+    invented.status === 200 && invented.json?.error === 'SMINV',
+    describe(invented),
+  );
+  const createForeign = await request('POST', '/rest/v1/rpc/create_invitation', {
+    token,
+    body: { p_group_id: randomUUID() },
+  });
+  check('no crea un enlace en un grupo ajeno', denied(createForeign), describe(createForeign));
+  const listForeign = await request('POST', '/rest/v1/rpc/list_invitations', {
+    token,
+    body: { p_group_id: randomUUID() },
+  });
+  check('no lista los enlaces de un grupo ajeno', denied(listForeign), describe(listForeign));
+  const revokeForeign = await request('POST', '/rest/v1/rpc/revoke_invitation', {
+    token,
+    body: { p_invitation_id: randomUUID() },
+  });
+  check('no revoca un enlace ajeno', denied(revokeForeign), describe(revokeForeign));
+  const acceptInvented = await request('POST', '/rest/v1/rpc/accept_invitation', {
+    token,
+    body: { p_token: randomBytes(32).toString('base64url'), p_member_id: randomUUID() },
+  });
+  check(
+    'accept_invitation con un token inventado responde SMINV',
+    acceptInvented.status === 200 && acceptInvented.json?.error === 'SMINV',
+    describe(acceptInvented),
+  );
+  // El esquema private no está expuesto en la Data API: ni la tabla de invitaciones ni los eventos.
+  for (const table of ['group_invitations', 'rate_events']) {
+    const r = await request('GET', `/rest/v1/${table}?select=*&limit=1`, {
+      token,
+      profile: 'private',
+    });
+    check(`no lee private.${table}`, r.status >= 400, `${r.status}`);
+  }
   const logInsert = await request('POST', '/rest/v1/change_log', {
     token,
     body: {

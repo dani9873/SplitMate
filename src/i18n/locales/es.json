@@ -88,8 +88,32 @@
       "archiveTitle": "¿Archivar {{name}}?",
       "archiveMessage": "Nadie podrá agregar ni cambiar movimientos hasta que lo restaures.",
       "archiveConfirm": "Archivar",
-      "unarchive": "Restaurar grupo"
-    }
+      "unarchive": "Restaurar grupo",
+      "accountTag": "Con cuenta",
+      "ownerTag": "Dueño",
+      "removeAccess": "Quitar el acceso de {{name}}",
+      "removeAccessTitle": "¿Quitar el acceso de {{name}}?",
+      "removeAccessMessage": "Dejará de ver y de cambiar este grupo. Sus movimientos se conservan y su nombre queda en el grupo, sin cuenta. Todos los enlaces de invitación vigentes dejan de servir: crea enlaces nuevos para quien sí quieras invitar.",
+      "removeAccessConfirm": "Quitar acceso",
+      "cannotRemoveLinked": "{{name}} tiene cuenta en el grupo. Para quitarlo, primero quítale el acceso.",
+      "leave": "Salir del grupo",
+      "leaveHint": "Dejas de ver este grupo. Tus movimientos se quedan para los demás.",
+      "leaveTitle": "¿Salir de {{name}}?",
+      "leaveMessage": "Dejarás de ver este grupo. Tus movimientos se quedan para los demás y tu nombre queda en el grupo, sin cuenta. Para volver necesitarás otro enlace de invitación.",
+      "leaveConfirm": "Salir",
+      "leaveLastOne": "Eres la única persona con acceso. Puedes borrar el grupo.",
+      "deleteGroup": "Borrar grupo",
+      "deleteGroupHint": "Solo el dueño. El grupo se borra para todas las personas que lo comparten.",
+      "deleteTitle": "¿Borrar {{name}}?",
+      "deleteMessage": "El grupo desaparece para todas las personas que lo comparten.",
+      "deleteConfirm": "Borrar grupo",
+      "needInternet": "Hace falta conexión a internet para esto. Inténtalo de nuevo cuando vuelva.",
+      "accessActionFailed": "No se pudo completar. Inténtalo de nuevo.",
+      "forbidden": "Solo el dueño del grupo puede hacer esto."
+    },
+    "lostBadge": "Sin acceso",
+    "summaryLineLost": "{{members}} · {{currency}} · {{lost}}",
+    "joinWithLink": "Unirme con un enlace"
   },
   "activity": {
     "title": "Actividad",
@@ -223,7 +247,15 @@
     "archived": "Este grupo está archivado: es de solo lectura.",
     "restore": "Restaurar",
     "chooseMe": "Elige quién eres para ver tu saldo.",
-    "chooseMeAction": "Elegir"
+    "chooseMeAction": "Elegir",
+    "accessLost": "Ya no tienes acceso a este grupo. Esta es la última copia de este teléfono.",
+    "removeFromPhone": "Quitar de este teléfono",
+    "removeFromPhoneTitle": "¿Quitar {{name}} de este teléfono?",
+    "removeFromPhoneMessage": "Se borra la copia de este grupo que hay en este teléfono. No se puede deshacer.",
+    "removeFromPhoneUnsynced_one": "Además se pierde {{count}} cambio que no se subió.",
+    "removeFromPhoneUnsynced_other": "Además se pierden {{count}} cambios que no se subieron.",
+    "removeFromPhoneConfirm": "Quitar",
+    "invite": "Invitar"
   },
   "balance": {
     "youAreOwed": "Te deben {{amount}}",
@@ -425,7 +457,9 @@
       "MEMBER_TAKEN": "Ese miembro ya está vinculado a otra persona.",
       "CURRENCY_LOCKED": "La moneda no cambia porque el grupo ya tiene movimientos.",
       "CURRENCY_CHANGED": "El grupo cambió de moneda desde que se registró este movimiento, así que ya no se puede restaurar. Regístralo de nuevo.",
-      "GROUP_ARCHIVED": "El grupo está archivado: restáuralo para hacer cambios."
+      "GROUP_ARCHIVED": "El grupo está archivado: restáuralo para hacer cambios.",
+      "GROUP_ACCESS_LOST": "Ya no tienes acceso a este grupo: es de solo lectura.",
+      "MEMBER_LINKED": "Esa persona tiene cuenta en el grupo. Quítale el acceso antes de quitarla."
     },
     "domain": {
       "UNKNOWN_CURRENCY": "Esa moneda no está disponible.",
@@ -614,7 +648,12 @@
       "currencyLocked": "No se cambió la moneda de «{{label}}»: ya tiene movimientos. Quedó como borrador.",
       "many_one": "{{count}} cambio tuyo no se aplicó. Quedó como borrador.",
       "many_other": "{{count}} cambios tuyos no se aplicaron. Quedaron como borradores.",
-      "review": "Revisar"
+      "review": "Revisar",
+      "memberLinked": "No se quitó a «{{label}}»: tiene cuenta en el grupo. Primero quítale el acceso. Quedó como borrador.",
+      "quotaGroups": "«{{label}}» no se guardó: llegaste al máximo de grupos. Quedó como borrador.",
+      "quotaMembers": "«{{label}}» no se guardó: el grupo llegó al máximo de miembros. Quedó como borrador.",
+      "quotaCategories": "«{{label}}» no se guardó: el grupo llegó al máximo de categorías. Quedó como borrador.",
+      "quotaMovements": "«{{label}}» no se guardó: el grupo llegó al máximo de movimientos. Quedó como borrador."
     },
     "review": {
       "open": "Revisar",
@@ -637,7 +676,12 @@
         "serverDeleted": "Se borró en otro dispositivo.",
         "deletionRejected": "Tu borrado no se aplicó: se cambió en otro dispositivo.",
         "groupCurrencyChanged": "No se guardó: cambió la moneda del grupo.",
-        "currencyLocked": "No se cambió la moneda: el grupo ya tiene movimientos."
+        "currencyLocked": "No se cambió la moneda: el grupo ya tiene movimientos.",
+        "memberLinked": "No se quitó: esa persona tiene cuenta en el grupo.",
+        "quotaGroups": "No se guardó: llegaste al máximo de grupos.",
+        "quotaMembers": "No se guardó: el grupo llegó al máximo de miembros.",
+        "quotaCategories": "No se guardó: el grupo llegó al máximo de categorías.",
+        "quotaMovements": "No se guardó: el grupo llegó al máximo de movimientos."
       },
       "field": {
         "name": "Nombre",
@@ -659,8 +703,12 @@
         "useMine": "Usar la mía",
         "keepCurrent": "Mantener la actual",
         "understood": "Entendido"
-      }
-    }
+      },
+      "memberLinkedHint": "Para quitarla del grupo, primero quítale el acceso desde los ajustes del grupo."
+    },
+    "lost_one": "{{count}} cambio no se subirá: ya no tienes acceso",
+    "lost_other": "{{count}} cambios no se subirán: ya no tienes acceso",
+    "lostHint": "Siguen en este teléfono, pero el servidor ya no te deja cambiar ese grupo. Si vuelves a entrar con un enlace de invitación, se intentan subir."
   },
   "account": {
     "defaultName": "Usuario",
@@ -685,7 +733,7 @@
       "intro": "Esto borra para siempre:",
       "itemAccount": "Tu cuenta y tu perfil en SplitMate.",
       "itemPhone": "Los datos de esta cuenta en este teléfono.",
-      "itemGroups": "Cuando los grupos se compartan: los grupos donde no quede otra persona con cuenta. En los demás, tu nombre queda sin cuenta.",
+      "itemGroups": "Los grupos donde no quede otra persona con cuenta. En los grupos compartidos, tu nombre queda sin cuenta y el grupo sigue para los demás, con tus movimientos.",
       "email": "Escribe tu correo para confirmar",
       "emailMismatch": "No coincide con el correo de esta cuenta.",
       "password": "Tu contraseña",
@@ -698,6 +746,85 @@
       "dataDeleted": "Cerraste sesión y se borraron los datos de este teléfono.",
       "dataDeleteFailed": "Cerraste sesión, pero no se pudieron borrar los datos de este teléfono. Siguen cifrados; desinstalar la app también los borra.",
       "dismiss": "Entendido"
+    }
+  },
+  "invite": {
+    "join": {
+      "title": "Unirme con un enlace",
+      "label": "Enlace de invitación",
+      "placeholder": "Pega aquí el enlace",
+      "hint": "Pégalo tal como te lo mandaron.",
+      "continue": "Continuar",
+      "invalid": "Ese texto no es un enlace de invitación de SplitMate."
+    },
+    "screen": {
+      "title": "Unirte a un grupo",
+      "checking": "Revisando el enlace…",
+      "joinTitle": "Unirte a «{{name}}»",
+      "groupLine": "{{currency}} · {{accounts}}",
+      "accounts_one": "{{count}} persona con cuenta",
+      "accounts_other": "{{count}} personas con cuenta",
+      "expires": "El enlace vence el {{when}}.",
+      "alreadyMember": "Ya eres parte de este grupo.",
+      "openGroup": "Abrir grupo",
+      "whoAreYou": "¿Quién eres?",
+      "whoHint": "Elige tu nombre en el grupo. Desde ahora verás y cambiarás el grupo como los demás.",
+      "noFreeMembers": "Todas las personas del grupo ya tienen cuenta. Entra como alguien nuevo.",
+      "newPerson": "Soy alguien nuevo",
+      "yourName": "Tu nombre en el grupo",
+      "join": "Unirme",
+      "joining": "Uniéndote…",
+      "downloading": "Descargando el grupo…",
+      "retry": "Reintentar",
+      "close": "Cerrar",
+      "nameRequired": "Escribe tu nombre."
+    },
+    "errors": {
+      "invalidLink": "Este enlace no es válido. Pídele a quien te invitó uno nuevo.",
+      "rateLimited": "Demasiados intentos. Prueba de nuevo en una hora.",
+      "memberTaken": "Alguien ya eligió a {{name}}. Elige de nuevo.",
+      "memberTakenGeneric": "Alguien ya eligió a esa persona. Elige de nuevo.",
+      "groupFull": "El grupo llegó al máximo de personas.",
+      "tooManyGroups": "Llegaste al máximo de grupos.",
+      "offline": "Hace falta conexión a internet para esto. Inténtalo de nuevo cuando vuelva.",
+      "forbidden": "No tienes permiso para hacer esto.",
+      "auth": "Tu sesión ya no es válida. Cierra sesión y vuelve a entrar.",
+      "generic": "No se pudo completar. Inténtalo de nuevo."
+    },
+    "manage": {
+      "title": "Invitar a «{{name}}»",
+      "intro": "Crea un enlace y compártelo. Quien lo abra elige quién es en el grupo y entra como miembro.",
+      "duration": "Cuánto dura el enlace",
+      "duration1": "1 día",
+      "duration7": "7 días",
+      "duration30": "30 días",
+      "create": "Crear enlace y compartir",
+      "creating": "Creando el enlace…",
+      "shareMessage": "Únete a «{{name}}» en SplitMate: {{link}}",
+      "shareTitle": "Invitación a {{name}}",
+      "links": "Enlaces",
+      "noLinks": "Todavía no hay enlaces.",
+      "loading": "Cargando los enlaces…",
+      "offlineList": "Sin conexión: solo se ven los enlaces que creaste en este teléfono.",
+      "listError": "No se pudo cargar la lista de enlaces.",
+      "status": {
+        "active": "Vigente",
+        "expired": "Vencido",
+        "revoked": "Revocado",
+        "exhausted": "Agotado"
+      },
+      "usage_one": "{{used}} de {{max}} uso",
+      "usage_other": "{{used}} de {{max}} usos",
+      "expiresOn": "Vence el {{when}}",
+      "byYou": "Creado por ti",
+      "byOther": "Creado por otra persona",
+      "by": "Creado por {{who}}",
+      "shareAgain": "Compartir de nuevo",
+      "otherPhone": "Creado en otro dispositivo: para compartirlo, crea uno nuevo.",
+      "revoke": "Revocar",
+      "revokeTitle": "¿Revocar este enlace?",
+      "revokeMessage": "Quien lo tenga ya no podrá usarlo. Quienes ya entraron siguen en el grupo.",
+      "revokeConfirm": "Revocar"
     }
   }
 }

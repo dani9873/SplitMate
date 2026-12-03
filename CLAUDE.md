@@ -143,28 +143,22 @@ src/
 
   La caída al abrir un enlace ya se verificó con un enlace simulado
   (`design/fase-3/crash-migracion-0003.md`).
-- **Fase 4b: acceso del creador.** Desde la Fase 4a, el creador de un grupo siempre tiene acceso a
-  él en RLS (`private.can_access_group`), aunque no tenga un miembro vinculado: así se suben los
-  grupos sin "yo". Cuando existan invitaciones y expulsiones, el acceso debe pasar a depender de la
-  membresía, o un creador expulsado seguiría viendo el grupo (`design/fase-4a/diseno.md`).
-  Hasta entonces, el creador lee, edita y borra todo el grupo, agrega `owner` y puede borrar a
-  cualquier miembro, y cualquier miembro activo puede borrar a otro (lo deja sin acceso). Además, un
-  miembro que no es el creador no puede desvincular su "soy yo" ni borrarse: da `forbidden`.
-  Detalle en `design/fase-4a/revision-seguridad.md`.
-- **Pendientes de la revisión de seguridad de la Fase 4a** (`design/fase-4a/revision-seguridad.md`):
-  - `sync_pull` sin tope de filas por grupo ni cupos de grupos o filas (S3), y la página sin tope en
-    el cliente (C5);
-  - el cliente aplica por `id` sin comparar grupo ni gasto (C4);
+- **Pendientes de la revisión de seguridad de la Fase 4a** (`design/fase-4a/revision-seguridad.md`).
+  Cerrados en la 4b: topes y cupos (S3, con el retiro de `sync_pull` v1 en el push n.º 3), página con
+  tope en el cliente (C5) y comparación de grupo y gasto al aplicar (C4). Siguen abiertos:
   - borradores de conflicto de grupos que ya no están (C6);
   - valorar bloquear `ACCESS_WIFI_STATE` de expo-network (K2, con build);
   - fijar las acciones del CI por SHA (K3);
   - revisar en el panel si pg_graphql está activo y apagarlo si no se usa.
-- **Sincronización: S3, `sync_pull` sin tope por grupo.** Un grupo con muchísimas filas se baja
-  entero en una página (el primero entra siempre), y no hay cupos de grupos ni de filas por cuenta.
-  Poner topes y cupos en el servidor y en el cliente antes de abrir la app a más personas (detalle
-  en `design/fase-4a/revision-seguridad.md`, S3 y C5).
-- **Cambiar la contraseña de `prueba1@splitmate.test`.** Es la cuenta de `npm run check:data-api`;
-  la contraseña se usó en las pruebas de la Fase 4a. Cambiarla (la da el usuario; no va en el repo).
+- **Antes de publicar: quitar la huella de depuración de `web/links/.well-known/assetlinks.json`.**
+  Hoy lista solo la huella de depuración (parece la clave estándar de React Native, pública). Dejar
+  solo la de producción (`eas credentials`), volver a desplegar `web/links` y comprobar con
+  `adb shell pm get-app-links com.devdani.splitmate` (A1 en `design/fase-4b/revision-seguridad.md`).
+- **Fase 4c: Realtime.** Movido desde la 4b: que los cambios de otro miembro lleguen sin esperar al
+  siguiente ciclo de sincronización.
+- **Cambiar las contraseñas de las cuentas de prueba.** `prueba1@splitmate.test` es la cuenta de
+  `npm run check:data-api`, y las dos cuentas de la prueba de invitaciones se usaron en la Fase 4. Cambiarlas
+  (las da el usuario; no van en el repo).
 - **Fila «Un cambio por subir» sin reproducir.** En la prueba del teléfono apareció esa fila en la
   hoja de sincronización con un borrador por revisar; con el motor real y PGlite no se reprodujo
   (los conteos salieron correctos; lo que sí fallaba era el texto de la cabecera, ya corregido). Si vuelve a
@@ -176,15 +170,17 @@ src/
   `.expo/types/router.d.ts` compara rutas con `'../'` y registra archivos de `src/` como
   rutas, lo que rompe `tsc` mientras Metro corre. Reevaluar en una fase futura o al
   actualizar Expo (`experiments.typedRoutes` en `app.json`).
-- **decode-uri-component vía Expo Router.** Llega a la app a través de `query-string` al
-  interpretar enlaces y tiene un aviso de denegación de servicio con entradas mal
-  codificadas. En la fase de invitaciones, limitar y validar con zod el tamaño y el formato
-  de los enlaces antes de navegar.
+- **query-string / decode-uri-component vía Expo Router: aceptado hasta el SDK 58.** Llegan a la app por
+  `expo-router` (`query-string@7`) y tienen un aviso de denegación de servicio con URLs mal codificadas. Ningún
+  `expo-router` 57.x trae un arreglo; los enlaces se validan con zod y regex en `app/+native-intent.tsx`
+  antes de navegar. Se cierra al pasar a SDK 58 (`design/fase-4b/revision-seguridad.md`, «Dependencias»).
 - **Avisos de npm audit aceptados por ahora.** Seis paquetes de origen: braces, node-forge,
   sprintf-js, postcss-selector-parser y uuid viven en herramientas de build y desarrollo
   (Metro, Expo CLI, Tailwind y el prebuild de iOS) y no llegan al teléfono;
   decode-uri-component es el punto anterior. Ninguno se corrige sin `npm audit fix --force`,
-  que rompería la alineación con Expo SDK 57. Revisar en cada actualización de SDK.
+  que rompería la alineación con Expo SDK 57. Revisar en cada actualización de SDK. Al 2026-12-03 `npm audit` da 27 avisos (1 crítico, 7 altos);
+  salvo `decode-uri-component` (ver arriba), son de herramientas de build y desarrollo (`zod` de la app ya
+  está en 4.6.7).
 - **Skills de CLAUDE.md: resuelto.** No estaban sincronizadas durante la Fase 0. Desde su cierre
   están disponibles, y en la Fase 1 se usaron brainstorming, writing-plans,
   test-driven-development, backend-api-database, security-code-review y
@@ -219,12 +215,16 @@ src/
   Hoy no afecta (`delete-account` solo usa `auth.admin`). En la fase de sincronización, quitárselos
   también en una migración (privilegio mínimo, repo igual al remoto) o devolvérselos si un proceso
   del servidor los necesita.
+- **Idea futura: ayuda en la app.** Botón «?» de ayuda en los formularios, empezando por «Dividir
+  entre», y un manual de uso.
 - **MFA.** Supabase Auth admite un segundo factor (TOTP). Ofrecerlo en Ajustes, al menos
   como opción, antes de la publicación.
 - **CAPTCHA en el registro si hay abuso.** Supabase admite hCaptcha y Cloudflare Turnstile en
   registro, inicio de sesión y recuperación. Activarlo si aparecen registros automatizados;
   hasta entonces bastan los límites de intentos de Auth.
-- **SMTP propio antes de invitar a otras personas.** El correo integrado de Supabase solo
+- **SMTP propio antes de invitar a otras personas (requiere comprar un dominio).** Un proveedor SMTP
+  (Brevo) pide un dominio propio verificado, y los enlaces de invitación hoy salen de
+  `splitmate-links.pages.dev`. El correo integrado de Supabase solo
   envía a miembros de la organización y unos pocos por hora. Antes de que otras personas se
   registren, configurar un proveedor SMTP (Resend, Brevo u otro) y subir el límite de envíos.
   Sin SMTP, el panel no deja editar las plantillas: los correos son los predeterminados (solo el
@@ -241,7 +241,7 @@ src/
 - [x] Fase 2 — Pantallas del MVP: grupos, miembros, gastos, ingresos, transferencias, saldos y actividad (PR #3 integrado en `main`)
 - [x] Fase 3 — Cuentas y nube con Supabase: login obligatorio, esquema en Postgres con RLS, sin sincronizar todavía (PR #4 integrado en `main`; antes de probar la Fase 4 con otra persona, las dos pruebas manuales de "Pendientes técnicos")
 - [x] Fase 4a — Sincronización offline-first (PR #5 integrado en `main`): servidor, motor, pantallas, correcciones tras la prueba en el teléfono y toques repetidos. **COMPLETA**, verificada en el teléfono (S24 Ultra y Poco X3) y con el CI en verde.
-- [ ] Fase 4b — Pendientes: invitaciones por enlace; SMTP propio para el correo; acceso del creador pasado a membresía; Realtime; S3 (`sync_pull` sin tope por grupo, cupos); cambiar la contraseña de `prueba1@splitmate.test`. Detalle en "Pendientes técnicos".
+- [x] Fase 4b — Invitaciones y acceso por membresía (PR #6 integrado en `main`): servidor (acceso por membresía, `sync_pull_v2`, cupos, invitaciones, retiro de `sync_pull` v1 en el push n.º 3), cliente, enlaces de entrada y página de respaldo. **COMPLETA**, verificada en dos teléfonos con dos cuentas y con el CI en verde. Quedan pendientes en "Pendientes técnicos": las dos pruebas manuales de la Fase 3, huella de producción, SMTP con dominio y Realtime (Fase 4c). Detalle en `design/fase-4b/`.
 
 ## Exploración de código
 

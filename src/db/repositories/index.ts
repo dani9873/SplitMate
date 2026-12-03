@@ -1,10 +1,12 @@
 import { createChangeBus, type ChangeBus, type ChangeSource } from '../changes';
+import { createAccessRepository } from './access';
 import { createActivityRepository } from './activity';
 import { createCategoriesRepository } from './categories';
 import { createConflictsRepository } from './conflicts';
 import { createDraftsRepository } from './drafts';
 import { createExpensesRepository } from './expenses';
 import { createGroupsRepository, createUsersRepository } from './groups';
+import { createInvitationLinksRepository } from './invitation-links';
 import { computeGroupBalances, type GroupBalances } from './ledger';
 import { createMembersRepository } from './members';
 import { createProfileRepository } from './profile';
@@ -41,6 +43,8 @@ export function createRepositories(
     profile: createProfileRepository(ctx),
     groups: createGroupsRepository(ctx),
     members: createMembersRepository(ctx),
+    access: createAccessRepository(ctx),
+    invitationLinks: createInvitationLinksRepository(ctx),
     categories: createCategoriesRepository(ctx),
     expenses: createExpensesRepository(ctx),
     transfers: createTransfersRepository(ctx),
@@ -74,6 +78,8 @@ export type {
   ActivityTransfer,
 } from './activity';
 export { OTHER_CATEGORY_ID, type Category } from './categories';
+export type { AccessEntry, AccessRole } from './access';
+export type { InvitationLink } from './invitation-links';
 export type { ConflictDraft } from './conflicts';
 export type { Expense, ExpensePayer, ExpenseSplit, ExpenseWithParts } from './expenses';
 export type { GroupSummary } from './groups';
