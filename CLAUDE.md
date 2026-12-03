@@ -154,13 +154,11 @@ src/
   Hoy lista solo la huella de depuración (parece la clave estándar de React Native, pública). Dejar
   solo la de producción (`eas credentials`), volver a desplegar `web/links` y comprobar con
   `adb shell pm get-app-links com.devdani.splitmate` (A1 en `design/fase-4b/revision-seguridad.md`).
-- **Actualizar `zod` a 4.6.6 o más.** Aviso de `npm audit` de severidad alta (agotamiento de memoria con
-  colecciones enormes). Es un cambio de parche dentro de `^4.6.5`; hacerlo en su propio commit, con las
-  pruebas (D1 en `design/fase-4b/revision-seguridad.md`).
 - **Fase 4c: Realtime.** Movido desde la 4b: que los cambios de otro miembro lleguen sin esperar al
   siguiente ciclo de sincronización.
-- **Cambiar la contraseña de `prueba1@splitmate.test`.** Es la cuenta de `npm run check:data-api`;
-  la contraseña se usó en las pruebas de la Fase 4a. Cambiarla (la da el usuario; no va en el repo).
+- **Cambiar las contraseñas de las cuentas de prueba.** `prueba1@splitmate.test` es la cuenta de
+  `npm run check:data-api`, y las dos cuentas de la prueba de invitaciones se usaron en la Fase 4. Cambiarlas
+  (las da el usuario; no van en el repo).
 - **Fila «Un cambio por subir» sin reproducir.** En la prueba del teléfono apareció esa fila en la
   hoja de sincronización con un borrador por revisar; con el motor real y PGlite no se reprodujo
   (los conteos salieron correctos; lo que sí fallaba era el texto de la cabecera, ya corregido). Si vuelve a
@@ -172,16 +170,17 @@ src/
   `.expo/types/router.d.ts` compara rutas con `'../'` y registra archivos de `src/` como
   rutas, lo que rompe `tsc` mientras Metro corre. Reevaluar en una fase futura o al
   actualizar Expo (`experiments.typedRoutes` en `app.json`).
-- **decode-uri-component vía Expo Router.** Llega a la app a través de `query-string` al
-  interpretar enlaces y tiene un aviso de denegación de servicio con entradas mal
-  codificadas. En la fase de invitaciones, limitar y validar con zod el tamaño y el formato
-  de los enlaces antes de navegar.
+- **query-string / decode-uri-component vía Expo Router: aceptado hasta el SDK 58.** Llegan a la app por
+  `expo-router` (`query-string@7`) y tienen un aviso de denegación de servicio con URLs mal codificadas. Ningún
+  `expo-router` 57.x trae un arreglo; los enlaces se validan con zod y regex en `app/+native-intent.tsx`
+  antes de navegar. Se cierra al pasar a SDK 58 (`design/fase-4b/revision-seguridad.md`, «Dependencias»).
 - **Avisos de npm audit aceptados por ahora.** Seis paquetes de origen: braces, node-forge,
   sprintf-js, postcss-selector-parser y uuid viven en herramientas de build y desarrollo
   (Metro, Expo CLI, Tailwind y el prebuild de iOS) y no llegan al teléfono;
   decode-uri-component es el punto anterior. Ninguno se corrige sin `npm audit fix --force`,
-  que rompería la alineación con Expo SDK 57. Revisar en cada actualización de SDK. Al 2026-12-02 `npm audit` da 27 avisos (1 crítico, 7 altos);
-  salvo `zod` (ver arriba), son de herramientas de build y desarrollo.
+  que rompería la alineación con Expo SDK 57. Revisar en cada actualización de SDK. Al 2026-12-03 `npm audit` da 27 avisos (1 crítico, 7 altos);
+  salvo `decode-uri-component` (ver arriba), son de herramientas de build y desarrollo (`zod` de la app ya
+  está en 4.6.7).
 - **Skills de CLAUDE.md: resuelto.** No estaban sincronizadas durante la Fase 0. Desde su cierre
   están disponibles, y en la Fase 1 se usaron brainstorming, writing-plans,
   test-driven-development, backend-api-database, security-code-review y
@@ -242,7 +241,7 @@ src/
 - [x] Fase 2 — Pantallas del MVP: grupos, miembros, gastos, ingresos, transferencias, saldos y actividad (PR #3 integrado en `main`)
 - [x] Fase 3 — Cuentas y nube con Supabase: login obligatorio, esquema en Postgres con RLS, sin sincronizar todavía (PR #4 integrado en `main`; antes de probar la Fase 4 con otra persona, las dos pruebas manuales de "Pendientes técnicos")
 - [x] Fase 4a — Sincronización offline-first (PR #5 integrado en `main`): servidor, motor, pantallas, correcciones tras la prueba en el teléfono y toques repetidos. **COMPLETA**, verificada en el teléfono (S24 Ultra y Poco X3) y con el CI en verde.
-- [ ] Fase 4b — Invitaciones y acceso por membresía (rama `fase-4b-invitaciones`): **código completo y probado en teléfono (dos teléfonos, dos cuentas, 2026-12-02); pendiente el push n.º 3 (retirar `sync_pull` v1) y el merge**. En el remoto: acceso por membresía, `sync_pull_v2`, cupos e invitaciones (pushes n.º 1 y 2). El push n.º 3 (`20261202090000_retirar_sync_pull_v1.sql`) está en la rama y lo aplica el usuario. Faltan también: las dos pruebas manuales de la Fase 3, SMTP propio, la huella de producción y el PR (en borrador). Detalle en `design/fase-4b/` (`progreso.md`, `revision-seguridad.md`) y en "Pendientes técnicos".
+- [x] Fase 4b — Invitaciones y acceso por membresía (PR #6 integrado en `main`): servidor (acceso por membresía, `sync_pull_v2`, cupos, invitaciones, retiro de `sync_pull` v1 en el push n.º 3), cliente, enlaces de entrada y página de respaldo. **COMPLETA**, verificada en dos teléfonos con dos cuentas y con el CI en verde. Quedan pendientes en "Pendientes técnicos": las dos pruebas manuales de la Fase 3, huella de producción, SMTP con dominio y Realtime (Fase 4c). Detalle en `design/fase-4b/`.
 
 ## Exploración de código
 
