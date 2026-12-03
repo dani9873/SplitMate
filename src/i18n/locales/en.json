@@ -258,6 +258,7 @@
     "invite": "Invite"
   },
   "balance": {
+    "heading": "Balance per person",
     "youAreOwed": "You're owed {{amount}}",
     "youOwe": "You owe {{amount}}",
     "youAreSettled": "You're settled up",

@@ -258,6 +258,7 @@
     "invite": "Invitar"
   },
   "balance": {
+    "heading": "Saldo por persona",
     "youAreOwed": "Te deben {{amount}}",
     "youOwe": "Debes {{amount}}",
     "youAreSettled": "Estás al día",

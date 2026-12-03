@@ -5,6 +5,6 @@
 - [x] Tarea 3: formulario de movimiento
 - [x] Tarea 4: moneda del grupo (crear y ajustes)
 - [x] Tarea 5: invitar y unirse
-- [ ] Tarea 6: saldos, liquidación y cierre
+- [x] Tarea 6: saldos, liquidación y cierre
 
-Siguiente paso: Tarea 6.
+Siguiente paso: abrir el PR, esperar el CI y la prueba en el teléfono (sin merge hasta entonces).
