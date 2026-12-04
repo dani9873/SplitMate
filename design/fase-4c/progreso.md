@@ -9,7 +9,7 @@ Rama `fase-4c-permisos`. Diseño en `diseno.md` y tareas en `plan.md`.
 - [x] Tarea 3: segunda barrera en la tabla
 - [x] Tarea 4: nombres de miembros y «soy yo»
 - [x] Tarea 5: `group_history`
-- [ ] Tarea 6: supresión del nombre (operador)
+- [x] Tarea 6: supresión del nombre (operador)
 - [ ] Tarea 7: privilegios, revisión y push n.º 1 🔒
 - [ ] Tarea 8: reglas de permiso en el dominio
 - [ ] Tarea 9: contrato de red
@@ -40,4 +40,4 @@ Rama `fase-4c-permisos`. Diseño en `diseno.md` y tareas en `plan.md`.
   trae `changes` (no hay anterior con qué comparar). Las entradas `access` llevan en `label` el
   miembro de la cuenta afectada y su rol.
 
-**Siguiente paso:** tarea 6 (supresión del nombre, operador).
+**Siguiente paso:** tarea 7 (privilegios, casos de ataque, revisión y dry-run del push n.º 1).

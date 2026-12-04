@@ -3,7 +3,7 @@
 -- el snapshot; change_log sigue siendo de solo agregar; redact_member_name es la única excepción, solo
 -- para el operador. En viaje: Ana es dueña, Beto es miembro; Caro no está.
 begin;
-select plan(23);
+select plan(40);
 
 select tests.crear_mundo();
 
@@ -149,6 +149,75 @@ select is(
   (select e ->> 'actor_member_id' from h, jsonb_array_elements(j -> 'entries') e
    where k = 'salida' and e ->> 'entity' = 'access' and e ->> 'action' = 'delete'),
   tests.id('viaje_ana')::text, 'la salida la hizo Ana');
+
+-- Supresión del nombre (operador) -------------------------------------------------------------
+
+select has_function('private', 'redact_member_name', array['uuid', 'text'],
+  'existe el procedimiento de supresión');
+select ok(
+  not has_function_privilege('anon', 'private.redact_member_name(uuid,text)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'private.redact_member_name(uuid,text)', 'EXECUTE')
+  and not has_function_privilege('service_role', 'private.redact_member_name(uuid,text)', 'EXECUTE'),
+  'ni anon, ni authenticated, ni service_role tienen EXECUTE sobre la supresión');
+select tests.autenticar_como(tests.id('beto'));
+select throws_ok($$ select private.redact_member_name(tests.id('viaje_ana'), 'X') $$, '42501', null,
+  'authenticated no la ejecuta');
+reset role;
+select tests.autenticar_como_anon();
+select throws_ok($$ select private.redact_member_name(tests.id('viaje_ana'), 'X') $$, '42501', null,
+  'anon no la ejecuta');
+reset role;
+
+-- Antes: qué hay en el historial.
+create temp table log_antes as
+  select id, entity, entity_id, action, fields, version, actor, changed_at, snapshot
+  from public.change_log where group_id = tests.id('viaje');
+
+select throws_ok($$ select private.redact_member_name(tests.id('viaje_ana'), '   ') $$, '22023', null,
+  'un reemplazo en blanco se rechaza');
+select lives_ok($$ select private.redact_member_name(tests.id('viaje_ana'), 'Persona eliminada') $$,
+  'el operador (postgres) suprime el nombre de Ana');
+
+select is((select display_name from public.group_members where id = tests.id('viaje_ana')),
+  'Persona eliminada', 'el miembro pasa a llamarse con el reemplazo');
+select is(
+  (select count(*)::integer from public.change_log
+   where entity_id = tests.id('viaje_ana') and snapshot::text ~ 'Ana M\.|"Ana"'),
+  0, 'ningún snapshot del miembro conserva el nombre anterior');
+select is(
+  (select count(*)::integer from public.change_log c join log_antes a using (id)
+   where (c.entity, c.entity_id, c.action, c.fields, c.version, c.actor, c.changed_at)
+     is distinct from (a.entity, a.entity_id, a.action, a.fields, a.version, a.actor, a.changed_at)),
+  0, 'en las entradas existentes solo cambió el snapshot');
+select is(
+  (select count(*)::integer from public.change_log c join log_antes a using (id)
+   where c.entity_id <> tests.id('viaje_ana') and c.snapshot is distinct from a.snapshot),
+  0, 'las entradas de otras entidades no cambiaron');
+select is(
+  (select action || '/' || actor::text from public.change_log
+   where group_id = tests.id('viaje') and id not in (select id from log_antes)),
+  'redact/00000000-0000-0000-0000-000000000000', 'y queda una entrada redact del equipo');
+
+select tests.autenticar_como(tests.id('beto'));
+insert into h values ('suprimido', public.group_history(tests.id('viaje')));
+reset role;
+select is(tests.e('suprimido', 1) -> 'changes', 'null'::jsonb,
+  'el historial ya no muestra el cambio del nombre anterior');
+select is(
+  (select e -> 'label' ->> 'display_name' from h, jsonb_array_elements(j -> 'entries') e
+   where k = 'suprimido' and e ->> 'action' = 'redact'),
+  'Persona eliminada', 'la entrada redact nombra al miembro con el reemplazo');
+
+-- El historial sigue siendo de solo agregar para todos, también para postgres sin la marca.
+select throws_ok($$ update public.change_log set snapshot = '[]' where group_id = tests.id('viaje') $$,
+  '42501', null, 'postgres no edita el historial sin la marca de supresión');
+select set_config('splitmate.redacting', 'on', true);
+select throws_ok($$ update public.change_log set actor = tests.id('beto') where group_id = tests.id('viaje') $$,
+  '42501', null, 'ni con la marca puede cambiar otra columna que no sea el snapshot');
+select set_config('splitmate.redacting', '', true);
+select throws_ok($$ delete from public.change_log where group_id = tests.id('viaje') $$,
+  '42501', null, 'postgres no borra entradas');
+select throws_ok($$ truncate public.change_log $$, '42501', null, 'ni vacía la tabla');
 
 select * from finish();
 rollback;

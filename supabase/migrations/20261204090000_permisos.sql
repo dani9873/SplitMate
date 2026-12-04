@@ -1088,3 +1088,96 @@ grant execute on function private.history_member(uuid, uuid) to authenticated;
 grant execute on function private.history_changes(jsonb, jsonb) to authenticated;
 grant execute on function private.history_label(uuid, text, jsonb) to authenticated;
 grant execute on function public.group_history(uuid, bigint, integer) to authenticated;
+
+-- =============================================================================================
+-- 6. Supresión del nombre de un miembro (operador)
+-- =============================================================================================
+
+alter table public.change_log drop constraint change_log_action;
+alter table public.change_log add constraint change_log_action check (
+  action in ('create', 'update', 'delete', 'restore', 'redact')
+);
+
+-- El historial sigue siendo de solo agregar para todos. Única excepción: la supresión de un nombre
+-- (redact_member_name), que corre como postgres con la marca splitmate.redacting y solo cambia el
+-- snapshot. Los roles de la API no tienen UPDATE sobre change_log; esta regla los frena igual, y a
+-- postgres sin la marca o tocando otra columna.
+create or replace function private.reject_change_log_edit()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if tg_op = 'DELETE' and pg_trigger_depth() > 1 then
+    return old;
+  end if;
+  if tg_op = 'UPDATE'
+    and current_user = 'postgres'
+    and coalesce(current_setting('splitmate.redacting', true), '') = 'on'
+    and (to_jsonb(new) - 'snapshot') = (to_jsonb(old) - 'snapshot')
+  then
+    return new;
+  end if;
+  raise exception 'El historial de cambios es de solo agregar'
+    using errcode = 'insufficient_privilege';
+end;
+$$;
+
+-- Suprime el nombre de un miembro a pedido de la persona (design/fase-4c/diseno.md, sección c;
+-- pasos en design/fase-4c/supresion.md). Cambia el nombre del miembro (con versión y change_seq
+-- nuevos: llega a los teléfonos) y, en los snapshot de ese miembro, solo display_name. Después deja
+-- una entrada redact a nombre del equipo (uuid cero). Sin EXECUTE para ningún rol de la API: la
+-- corre el operador como postgres. No toca títulos ni notas libres.
+create function private.redact_member_name(p_member_id uuid, p_replacement text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_member public.group_members;
+  v_mark text := coalesce(current_setting('splitmate.redacting', true), '');
+begin
+  if p_replacement is null or char_length(p_replacement) not between 1 and 80
+    or p_replacement ~ '^\s*$'
+  then
+    raise exception 'El reemplazo va de 1 a 80 caracteres' using errcode = '22023';
+  end if;
+  select * into v_member from public.group_members where id = p_member_id for update;
+  if not found then
+    raise exception 'No existe el miembro' using errcode = '22023';
+  end if;
+
+  perform set_config('splitmate.redacting', 'on', true);
+
+  update public.group_members set display_name = p_replacement where id = p_member_id
+  returning * into v_member;
+
+  update public.change_log l
+  set snapshot = (
+    select jsonb_agg(
+      case
+        when x.e ->> 'table' = 'group_members' and x.e -> 'row' ->> 'id' = p_member_id::text
+          then jsonb_set(x.e, '{row,display_name}', to_jsonb(p_replacement))
+        else x.e
+      end
+      order by x.n
+    )
+    from jsonb_array_elements(l.snapshot) with ordinality as x (e, n)
+  )
+  where l.entity = 'member' and l.entity_id = p_member_id;
+
+  insert into public.change_log
+    (group_id, entity, entity_id, action, fields, snapshot, version, actor)
+  values (
+    v_member.group_id, 'member', v_member.id, 'redact', array['display_name'],
+    jsonb_build_array(jsonb_build_object('table', 'group_members', 'row', to_jsonb(v_member))),
+    v_member.version, '00000000-0000-0000-0000-000000000000'
+  );
+
+  perform set_config('splitmate.redacting', v_mark, true);
+end;
+$$;
+
+revoke all on function private.redact_member_name(uuid, text)
+  from public, anon, authenticated, service_role;
