@@ -7,4 +7,6 @@
 - [x] Tarea 5: invitar y unirse
 - [x] Tarea 6: saldos, liquidación y cierre
 
-Siguiente paso: abrir el PR, esperar el CI y la prueba en el teléfono (sin merge hasta entonces).
+- [x] PR #7, CI en verde y prueba en el teléfono
+
+Siguiente paso: ninguno, mini-fase completa.

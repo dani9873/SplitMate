@@ -244,7 +244,7 @@ src/
 - [x] Fase 3 — Cuentas y nube con Supabase: login obligatorio, esquema en Postgres con RLS, sin sincronizar todavía (PR #4 integrado en `main`; antes de probar la Fase 4 con otra persona, las dos pruebas manuales de "Pendientes técnicos")
 - [x] Fase 4a — Sincronización offline-first (PR #5 integrado en `main`): servidor, motor, pantallas, correcciones tras la prueba en el teléfono y toques repetidos. **COMPLETA**, verificada en el teléfono (S24 Ultra y Poco X3) y con el CI en verde.
 - [x] Fase 4b — Invitaciones y acceso por membresía (PR #6 integrado en `main`): servidor (acceso por membresía, `sync_pull_v2`, cupos, invitaciones, retiro de `sync_pull` v1 en el push n.º 3), cliente, enlaces de entrada y página de respaldo. **COMPLETA**, verificada en dos teléfonos con dos cuentas y con el CI en verde. Quedan pendientes en "Pendientes técnicos": las dos pruebas manuales de la Fase 3, huella de producción, SMTP con dominio y Realtime (Fase 4c). Detalle en `design/fase-4b/`.
-- [ ] Mini-fase UX-1 — Ayuda contextual con botón «?» (rama `fase-ux-ayuda`): implementada con sus pruebas; falta la prueba en el teléfono (TalkBack, modo oscuro, letra grande) y el merge del PR.
+- [x] Mini-fase UX-1 — Ayuda contextual con botón «?» (PR #7 integrado en `main`). **COMPLETA**, verificada en el teléfono y con el CI en verde. Detalle en `design/ux-ayuda/`.
 
 ## Exploración de código
 
