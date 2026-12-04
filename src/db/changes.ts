@@ -11,7 +11,8 @@ export type TableName =
   | 'expense_payers'
   | 'expense_splits'
   | 'transfers'
-  | 'sync_conflicts';
+  | 'sync_conflicts'
+  | 'history_entries';
 
 /**
  * Todas las tablas sincronizables: para lecturas que dependen de cualquier dato de un grupo. Los

@@ -60,6 +60,7 @@ describe('esquema y migraciones', () => {
       'group_access',
       'group_members',
       'groups',
+      'history_entries',
       'invitation_links',
       'local_settings',
       'sync_conflicts',
@@ -76,6 +77,7 @@ describe('esquema y migraciones', () => {
 
   // Datos de este dispositivo que nunca se sincronizan como filas del servidor.
   const LOCAL_ONLY = [
+    'history_entries',
     'invitation_links',
     'local_settings',
     'sync_conflicts',

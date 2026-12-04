@@ -583,3 +583,118 @@ describe('applyRemoteGroup: el cursor avanza en la misma transacción', () => {
     expect(cursorRows(s)).toHaveLength(1);
   });
 });
+
+describe('applyRemoteGroup: creador de cada movimiento (Fase 4c)', () => {
+  const CARO = id(90);
+  const DANI = id(91);
+
+  /** Las mismas filas con `created_by` en el gasto y la transferencia, como el servidor nuevo. */
+  const withCreator = (list: RemoteRow[], creator: string | null): RemoteRow[] =>
+    list.map((r) =>
+      r.table === 'expenses' || r.table === 'transfers'
+        ? { table: r.table, row: { ...r.row, created_by: creator } }
+        : r,
+    );
+  const creators = (s: Setup) =>
+    rows(s, `SELECT created_by FROM expenses UNION ALL SELECT created_by FROM transfers`).map(
+      (r) => r.created_by,
+    );
+  const everythingBut = (s: Setup, table: string) =>
+    rows(s, `SELECT * FROM ${table} ORDER BY id`).map(({ created_by: _ignored, ...rest }) => rest);
+
+  it('al insertar guarda quién lo anotó', async () => {
+    const s = await setup();
+
+    s.store.applyRemoteGroup(page(withCreator(groupRows(s), CARO)));
+
+    expect(creators(s)).toEqual([CARO, CARO]);
+  });
+
+  it('al reemplazar por una versión nueva también lo guarda', async () => {
+    const s = await setup();
+    s.store.applyRemoteGroup(page(groupRows(s)));
+
+    s.store.applyRemoteGroup(
+      page(withCreator(groupRows(s, { version: 2, title: 'Cena rica' }), CARO), 9),
+    );
+
+    expect(rows(s, `SELECT title, created_by FROM expenses`)).toEqual([
+      { title: 'Cena rica', created_by: CARO },
+    ]);
+  });
+
+  it('llega aunque la versión del servidor no haya subido, sin tocar nada más y avisando', async () => {
+    const s = await setup();
+    s.store.applyRemoteGroup(page(groupRows(s)));
+    const before = [everythingBut(s, 'expenses'), everythingBut(s, 'transfers')];
+    s.changes.length = 0;
+
+    const outcome = s.store.applyRemoteGroup(page(withCreator(groupRows(s), CARO), 8));
+
+    expect(outcome).toMatchObject({ held: false, skipped: 0 });
+    expect(creators(s)).toEqual([CARO, CARO]);
+    expect([everythingBut(s, 'expenses'), everythingBut(s, 'transfers')]).toEqual(before);
+    expect(s.changes).toHaveLength(1);
+    expect(s.changes[0]?.tables.has('expenses')).toBe(true);
+    expect(s.changes[0]?.tables.has('transfers')).toBe(true);
+  });
+
+  it('en un movimiento con cambios sin subir escribe solo el creador', async () => {
+    const s = await setup();
+    s.store.applyRemoteGroup(page(groupRows(s)));
+    // Ana edita el gasto y la transferencia sin conexión.
+    s.sqlite.run(`UPDATE expenses SET title = 'Cena editada', amount = 100, version = version + 1`);
+    s.sqlite.run(`UPDATE transfers SET amount = 1, version = version + 1`);
+    const before = dump(s);
+    const strip = (state: ReturnType<typeof dump>) =>
+      Object.fromEntries(
+        Object.entries(state).map(([table, list]) => [
+          table,
+          list.map(({ created_by: _ignored, ...rest }) => rest),
+        ]),
+      );
+    s.changes.length = 0;
+
+    // El servidor trae su versión (con otro contenido y más nueva) y el creador.
+    const outcome = s.store.applyRemoteGroup(
+      page(withCreator(groupRows(s, { version: 5, title: 'Otra cosa', amount: 9000 }), CARO), 9),
+    );
+
+    expect(outcome).toMatchObject({ skipped: 2, held: false });
+    expect(creators(s)).toEqual([CARO, CARO]);
+    // Ni un campo más: tampoco `version`, `synced_version`, `updated_at` ni las líneas.
+    expect(strip(dump(s))).toEqual(strip(before));
+    expect(s.store.counts().pending).toBe(2);
+    expect(s.changes[0]?.tables.has('expenses')).toBe(true);
+  });
+
+  it('sin la clave (un servidor anterior) no pisa el que ya había', async () => {
+    const s = await setup();
+    s.store.applyRemoteGroup(page(withCreator(groupRows(s), CARO)));
+
+    s.store.applyRemoteGroup(page(groupRows(s, { version: 2, title: 'Cena rica' }), 9));
+
+    expect(creators(s)).toEqual([CARO, CARO]);
+  });
+
+  it('el servidor manda: cambia el que había y puede dejarlo sin creador', async () => {
+    const s = await setup();
+    s.store.applyRemoteGroup(page(withCreator(groupRows(s), CARO)));
+
+    s.store.applyRemoteGroup(page(withCreator(groupRows(s), DANI), 8));
+    expect(creators(s)).toEqual([DANI, DANI]);
+
+    s.store.applyRemoteGroup(page(withCreator(groupRows(s), null), 9));
+    expect(creators(s)).toEqual([null, null]);
+  });
+
+  it('repetir el mismo lote no vuelve a avisar', async () => {
+    const s = await setup();
+    s.store.applyRemoteGroup(page(withCreator(groupRows(s), CARO)));
+    s.changes.length = 0;
+
+    s.store.applyRemoteGroup(page(withCreator(groupRows(s), CARO)));
+
+    expect(s.changes).toEqual([]);
+  });
+});

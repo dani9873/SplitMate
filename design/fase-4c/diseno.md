@@ -175,9 +175,13 @@ p_replacement text)`. Sin `EXECUTE` para ningún rol de la API: solo se corre a 
 - Aviso (`SyncNotices`): «No puedes cambiar «Cena»: solo quien lo creó o el dueño del grupo. Tu
   cambio quedó como borrador.». Para un miembro: «Solo el dueño puede cambiar el nombre de Ana.». Para
   «soy yo»: «Solo el dueño puede cambiar quién eres en este grupo.».
-- En la revisión de borradores, el motivo `not_allowed` explica lo mismo y ofrece **Descartar**. No
-  hay «aplicar de nuevo»: volvería a fallar. El borrador sigue a mano para copiar sus datos en un
-  movimiento nuevo.
+- En la revisión de borradores, el motivo `not_allowed` explica lo mismo. No ofrece nada que volvería
+  a fallar (ni «Abrir formulario», ni «Borrar ahora», ni «Usar la mía»). Cambio aprobado el
+  2026-12-03:
+  - un **movimiento editado** ofrece **Descartar** y **Anotar como nuevo**, que abre el formulario de
+    un movimiento nuevo con lo escrito. **No guarda solo:** la persona revisa y confirma. El original
+    sigue como estaba, y el borrador se quita al guardar el nuevo;
+  - un **borrado** o un **cambio de miembro** rechazados muestran lo que se intentó y **Entendido**.
 - Antes de que pase, la app ya oculta las acciones sin permiso (sección e), así que el rechazo solo
   aparece si los permisos cambiaron mientras no había conexión (por ejemplo, el creador se fue o el
   dueño cambió).
@@ -201,9 +205,14 @@ p_replacement text)`. Sin `EXECUTE` para ningún rol de la API: solo se corre a 
   la tabla (copiar, borrar, renombrar), como en migraciones anteriores.
 - `history_entries`: las entradas descargadas (sin sincronizar hacia arriba), con índice
   `(group_id, id)`, más el último `id` por grupo.
-- **Descarga completa una vez:** la migración borra los cursores y las páginas guardadas
-  (`sync_cursors`, `sync_pull_pages`) para que el siguiente ciclo baje todo con `created_by`. Lo que
-  esté sin subir se envía después con sus bases, con las reglas de la 4a, como al volver a un grupo.
+- **Descarga completa una vez:** la migración pone los cursores en 0, borra la ronda en curso y las
+  páginas guardadas (`sync_pull_pages`) para que el siguiente ciclo baje todo. No borra las filas de
+  `sync_cursors`: el servidor informa `lost` solo de los cursores que recibe, y un grupo del que se
+  expulsó a la cuenta justo antes dejaría de pasar a solo lectura (2026-12-03).
+- **`created_by` se guarda aparte de las versiones:** el relleno no subió versiones, así que la app lo
+  escribe aunque la unidad no haya cambiado. El servidor nunca lo cambia, por eso también se escribe
+  en una fila con cambios sin subir, sin tocar ningún otro campo ni su `version` (2026-12-03).
+- Al quitar un grupo del teléfono se borra también su historial local.
 
 ## c) Borrado de cuenta y supresión de datos personales
 
@@ -339,7 +348,9 @@ cambio ni siquiera se guarda sin conexión. Es comodidad: el servidor decide.
   recibe `not_allowed`; el gasto vuelve al de A y el borrador guarda lo de B. Lo mismo al eliminar,
   restaurar y renombrar. La v1 responde `forbidden`. La descarga completa después de la migración 0006
   trae `created_by`.
-- Migración 0006: columnas, CHECK nuevo, cursores borrados, borradores existentes conservados.
+- Migración 0006: columnas, CHECK nuevo, cursores en 0, borradores y cambios sin subir conservados.
+- Descarga completa: `created_by` llega a lo ya descargado sin pisar lo que está sin subir, y quien
+  fue expulsado justo antes ve su grupo en solo lectura.
 - Repositorios: `NOT_ALLOWED` en editar, eliminar, restaurar, renombrar y «soy yo».
 - Pantallas con RNTL: acciones ocultas sin permiso, «Lo anotó…», el aviso y la revisión de un
   borrador `not_allowed`, el historial (vacío, sin conexión, una página, cada tipo de entrada) y los

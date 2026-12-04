@@ -249,6 +249,12 @@ describe('repos.access.removeFromPhone', () => {
       `INSERT INTO invitation_links (id, group_id, token, expires_at, max_uses, created_at)
        VALUES ('i1', '${s.group.id}', '${'x'.repeat(43)}', ${NOW}, 10, 1)`,
     );
+    for (const groupId of [s.group.id, other.group.id]) {
+      s.sqlite.run(
+        `INSERT INTO history_entries (id, group_id, entity, entity_id, action, fields, changed_at, label)
+         VALUES (1, '${groupId}', 'group', '${groupId}', 'create', '[]', 1, '{}')`,
+      );
+    }
     loseAccess(s, s.group.id);
 
     s.repos.access.removeFromPhone(s.group.id);
@@ -265,6 +271,7 @@ describe('repos.access.removeFromPhone', () => {
       'sync_cursors',
       'sync_pull_pages',
       'invitation_links',
+      'history_entries',
     ]) {
       const where = table === 'groups' ? `id = '${s.group.id}'` : mine(table);
       expect(count(s, table, where)).toBe(0);
@@ -275,6 +282,8 @@ describe('repos.access.removeFromPhone', () => {
     expect(s.repos.groups.get(other.group.id)).toBeDefined();
     expect(count(s, 'group_members', `group_id = '${other.group.id}'`)).toBe(2);
     expect(count(s, 'categories', 'key IS NOT NULL')).toBe(9);
+    // El historial del otro grupo sigue: solo se borra el del grupo que se quita.
+    expect(count(s, 'history_entries', `group_id = '${other.group.id}'`)).toBe(1);
     expect(s.sqlite.exec('PRAGMA foreign_key_check')).toEqual([]);
   });
 

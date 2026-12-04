@@ -4,6 +4,7 @@ import { convert, money } from '@/domain';
 
 import { transfers } from '../schema';
 import { conflict, invalid, notFound, parse, ruleViolation } from './errors';
+import { readLocalUser } from './profile';
 import { listMembers, requireWritableGroup, type Group } from './queries';
 import type { AppDatabase, RepositoryContext } from './types';
 import { addTransferSchema, type AddTransferInput } from './validation';
@@ -104,7 +105,13 @@ export function createTransfersRepository(ctx: RepositoryContext) {
       const now = deps.now();
       const row = db
         .insert(transfers)
-        .values({ id: deps.newId(), createdAt: now, updatedAt: now, ...values })
+        .values({
+          id: deps.newId(),
+          createdAt: now,
+          updatedAt: now,
+          createdBy: readLocalUser(db)?.id ?? null,
+          ...values,
+        })
         .returning()
         .get();
       ctx.notify(['transfers'], [group.id]);

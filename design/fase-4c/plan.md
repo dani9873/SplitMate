@@ -615,10 +615,15 @@ string | null; label: HistoryLabel; changes: Record<string, [unknown, unknown]> 
   primaria `(group_id, id)`.
 
 - [ ] **Paso 1: pruebas que fallan:** una base en la migración 0005 con un borrador `conflict`,
-      cursores y páginas guardadas migra a 0006: existen las columnas y la tabla, el borrador sigue, un
-      borrador `not_allowed` ya se puede insertar, `sync_cursors` y `sync_pull_pages` quedan vacías.
+      cambios sin subir, cursores y páginas guardadas migra a 0006: existen las columnas y la tabla, el
+      borrador y lo pendiente siguen, un borrador `not_allowed` ya se puede insertar, los cursores
+      quedan en 0 sin ronda en curso y `sync_pull_pages` vacía.
       `apply`: una fila de `expenses` con `created_by` lo guarda al insertar y al actualizar; sin la clave
       (servidor viejo) no lo pisa.
+      `pull`: una unidad con la misma versión del servidor recibe `created_by`; una con cambios sin subir
+      recibe **solo** `created_by` (ni un campo más ni la `version`). Con el servidor de prueba: expulsada
+      justo antes de la descarga completa, el grupo pasa a solo lectura.
+      `removeFromPhone` borra el historial local del grupo.
 - [ ] **Paso 2:** FALLAN.
 - [ ] **Paso 3: SQL de la migración** (en el `.sql` generado, antes de abrir la app):
 
@@ -641,8 +646,14 @@ CREATE TABLE `history_entries` ( … );
 --> statement-breakpoint
 DELETE FROM `sync_pull_pages`;
 --> statement-breakpoint
-DELETE FROM `sync_cursors`;
+UPDATE `sync_cursors` SET `cursor` = 0, `round_seq` = NULL, `hw` = NULL, `after_t` = NULL,
+  `after_id` = NULL, `staged` = 0;
 ```
+
+No se borran las filas de `sync_cursors`: el servidor informa `lost` solo de los cursores recibidos.
+`pull.ts` escribe `created_by` antes de comparar versiones, porque el relleno no las subió.
+La migración se genera con `drizzle-kit generate` (no `--custom`) y se edita a mano, como la 0005:
+así la foto de drizzle-kit refleja las columnas nuevas.
 
 Copiar el `CREATE TABLE` exacto de `sync_conflicts` desde la 0004/0005 y cambiar solo el CHECK.
 En `apply.ts`, sumar `created_by: uuid.nullable().optional()` a `expenseRow` y `transferRow`, y
@@ -663,8 +674,9 @@ con la prueba), `src/features/sync/SyncNotices.tsx`, `src/features/sync/conflict
 
 - Consume: `REJECT_REASONS` (tarea 9), migración 0006 (tarea 10).
 - Produce: claves `sync.notice.notAllowedMovement`, `sync.notice.notAllowedMember`,
-  `sync.review.reason.notAllowedMovement`, `sync.review.reason.notAllowedMember` (`es`/`en`);
-  `noticeKey` y `reasonKey` las devuelven para `reason === 'not_allowed'` según `entity`.
+  `sync.notice.notAllowedWhoIAm` y sus pares en `sync.review.reason.*` (`es`/`en`), y la acción
+  `sync.review.action.addAsNew`; `noticeKey` y `reasonKey` las devuelven para
+  `reason === 'not_allowed'` según `entity` (y, en un miembro, si lo que se intentó fue soltarlo).
 
 - [ ] **Paso 1: pruebas que fallan** (dos teléfonos, A dueña y B miembro): B edita sin conexión el
       gasto de A y sincroniza → el gasto local vuelve al de A, hay un borrador `not_allowed` con lo de B y
@@ -672,8 +684,11 @@ con la prueba), `src/features/sync/SyncNotices.tsx`, `src/features/sync/conflict
       `wasDeletion`), al restaurar y al renombrar a Ana (`notAllowedMember`). La v1 (`remote` apuntando a
       `sync_push`) deja el envío como `failed/forbidden` sin perder el cambio local. Tras la migración 0006,
       un ciclo baja `created_by` de todos los movimientos.
-- [ ] **Paso 2:** FALLAN. **Paso 3:** implementar las claves y textos. En `ConflictSheet`, un
-      borrador `not_allowed` muestra solo **Descartar** (ya es así; la prueba lo fija).
+- [ ] **Paso 2:** FALLAN. **Paso 3:** implementar las claves y textos. En la revisión, un borrador
+      `not_allowed` de un movimiento editado ofrece **Descartar** y **Anotar como nuevo**
+      (`entries/new?fromConflict=…`, precargado y sin guardar solo); un borrado o un miembro ofrecen
+      **Entendido** (cambio aprobado el 2026-12-03: antes la revisión habría ofrecido acciones que
+      vuelven a fallar).
       Textos `es`: «No puedes cambiar «{{label}}»: solo quien lo anotó o el dueño del grupo. Tu cambio
       quedó como borrador.» / «Solo el dueño puede cambiar ese miembro. Tu cambio quedó como borrador.».
       `en`: «You can't change “{{label}}”: only whoever added it or the group owner can. Your change was

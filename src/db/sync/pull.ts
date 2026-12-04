@@ -20,6 +20,7 @@ import {
 import {
   applyAccessRow,
   ensureRemoteUsers,
+  fillCreator,
   findIdConflicts,
   insertUnitFromServer,
   parseRemoteRowsLenient,
@@ -431,12 +432,15 @@ export function applyGroupChanges(
       if (clashes.units.has(`${unit.entity}:${unit.id}`)) {
         continue;
       }
+      let creatorFilled = false;
       const result = runUnit(() =>
-        tx.transaction((unitTx) =>
-          applyUnit(unitTx, unit.entity, unit.id, unit.version, rows, now),
-        ),
+        tx.transaction((unitTx) => {
+          // Antes de comparar versiones: llega aunque la unidad no haya cambiado o esté pendiente.
+          creatorFilled = fillCreator(unitTx, unit.entity, unit.id, rows);
+          return applyUnit(unitTx, unit.entity, unit.id, unit.version, rows, now);
+        }),
       );
-      if (result === 'applied') {
+      if (result === 'applied' || (creatorFilled && result !== 'failed')) {
         tablesOf(unit.entity).forEach((table) => tables.add(table));
       }
     }

@@ -15,6 +15,7 @@ import type { TableName } from '../changes';
 import { categories, expensePayers, expenseSplits, expenses } from '../schema';
 import { OTHER_CATEGORY_ID } from './categories';
 import { conflict, invalid, notFound, parse, ruleViolation } from './errors';
+import { readLocalUser } from './profile';
 import { listMembers, requireWritableGroup, type Group } from './queries';
 import type { AppDatabase, RepositoryContext } from './types';
 import { addExpenseSchema, type AddExpenseInput } from './validation';
@@ -261,7 +262,14 @@ export function createExpensesRepository(ctx: RepositoryContext) {
         const now = deps.now();
         const expense = tx
           .insert(expenses)
-          .values({ id: deps.newId(), createdAt: now, updatedAt: now, ...prepared.values })
+          .values({
+            id: deps.newId(),
+            createdAt: now,
+            updatedAt: now,
+            // El servidor pondrá la cuenta que lo sube, que es esta.
+            createdBy: readLocalUser(tx)?.id ?? null,
+            ...prepared.values,
+          })
           .returning()
           .get();
         return { ...expense, ...insertParts(tx, expense.id, prepared, now) };

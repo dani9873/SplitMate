@@ -9,6 +9,7 @@ import {
   groupAccess,
   groupMembers,
   groups,
+  historyEntries,
   invitationLinks,
   syncConflicts,
   syncCursors,
@@ -102,7 +103,8 @@ export function createAccessRepository(ctx: RepositoryContext) {
 
     /**
      * Quita de este teléfono un grupo al que ya no se tiene acceso, con todo lo suyo: movimientos,
-     * miembros, accesos, cursores, páginas guardadas, enlaces, borradores y envíos sin subir. No se
+     * miembros, accesos, cursores, páginas guardadas, enlaces, borradores, historial y envíos sin
+     * subir. No se
      * puede deshacer. Un grupo con acceso no se quita por aquí.
      */
     removeFromPhone(groupId: string): void {
@@ -130,6 +132,7 @@ export function createAccessRepository(ctx: RepositoryContext) {
         tx.delete(syncConflicts).where(eq(syncConflicts.groupId, groupId)).run();
         tx.delete(syncCursors).where(eq(syncCursors.groupId, groupId)).run();
         tx.delete(syncPullPages).where(eq(syncPullPages.groupId, groupId)).run();
+        tx.delete(historyEntries).where(eq(historyEntries.groupId, groupId)).run();
         tx.delete(groups).where(eq(groups.id, groupId)).run();
       });
       ctx.notify([...ALL_TABLES, 'sync_conflicts'], [groupId]);

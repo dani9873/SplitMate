@@ -221,6 +221,11 @@ export const expenses = sqliteTable(
       enum: ['equal', 'exact', 'percentage', 'shares'],
     }).notNull(),
     categoryId: text('category_id').references(() => categories.id, { onDelete: 'restrict' }),
+    /**
+     * La cuenta que lo anotó. Sin clave foránea: puede ser una cuenta borrada o ajena. La decide el
+     * servidor; nulo si no se sabe o si el movimiento es anterior a la columna y no ha bajado.
+     */
+    createdBy: text('created_by'),
     /** Día del gasto, `YYYY-MM-DD`, sin zona horaria. */
     occurredOn: text('occurred_on').notNull(),
     notes: text('notes'),
@@ -325,6 +330,8 @@ export const transfers = sqliteTable(
     exchangeRate: text('exchange_rate').notNull().default('1'),
     rateDate: text('rate_date'),
     occurredOn: text('occurred_on').notNull(),
+    /** La cuenta que la anotó; ver `expenses.createdBy`. */
+    createdBy: text('created_by'),
   },
   (t) => [
     check('transfers_distinct_members', sql`${t.fromMemberId} <> ${t.toMemberId}`),
@@ -494,6 +501,31 @@ export const syncConflicts = sqliteTable(
   ],
 );
 
+/**
+ * El historial de un grupo tal como lo dio `group_history`: de solo bajada, para verlo sin conexión.
+ * Datos de este dispositivo: no se suben y no llevan las columnas de sincronización.
+ */
+export const historyEntries = sqliteTable(
+  'history_entries',
+  {
+    /** El id de la entrada en el servidor. */
+    id: integer('id').notNull(),
+    groupId: text('group_id').notNull(),
+    entity: text('entity').notNull(),
+    entityId: text('entity_id').notNull(),
+    action: text('action').notNull(),
+    /** Nombres de los campos que cambiaron (JSON). */
+    fields: text('fields').notNull(),
+    changedAt: integer('changed_at').notNull(),
+    actorMemberId: text('actor_member_id'),
+    /** Cómo nombrar lo que cambió (JSON). */
+    label: text('label').notNull(),
+    /** Antes y después de los campos que importan (JSON); nulo si no hay. */
+    changes: text('changes'),
+  },
+  (t) => [primaryKey({ columns: [t.groupId, t.id] })],
+);
+
 export const schema = {
   users,
   groups,
@@ -510,6 +542,7 @@ export const schema = {
   syncPullPages,
   syncConflicts,
   invitationLinks,
+  historyEntries,
 };
 
 export type Schema = typeof schema;

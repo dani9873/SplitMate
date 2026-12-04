@@ -13,7 +13,7 @@ Rama `fase-4c-permisos`. Diseño en `diseno.md` y tareas en `plan.md`.
 - [x] Tarea 7: privilegios, revisión y dry-run del push n.º 1 (el `db push` lo aplica el usuario) 🔒
 - [x] Tarea 8: reglas de permiso en el dominio
 - [x] Tarea 9: contrato de red
-- [ ] Tarea 10: base local (migración 0006)
+- [x] Tarea 10: base local (migración 0006)
 - [ ] Tarea 11: motor ante `not_allowed`
 - [ ] Tarea 12: `NOT_ALLOWED` en los repositorios
 - [ ] Tarea 13: acciones en pantalla y ayuda
@@ -64,7 +64,12 @@ debería decir «14 movimientos con creador desde el historial; 0 quedan sin cre
    quedaría de solo lectura. Propuesta: dejar las filas con `cursor = 0` y la ronda en curso borrada.
 3. **La revisión de borradores no muestra «solo Descartar».** Hoy un `not_allowed` ofrecería «Abrir
    formulario», «Borrar ahora» o «Usar la mía», que volverían a fallar. Además, la tarjeta de un
-   movimiento solo muestra el título: con solo «Descartar», lo escrito no se ve. Pendiente de decisión:
-   solo «Descartar», o también «Anotar como nuevo» (ruta `entries/new?fromConflict=` que ya existe).
+   movimiento solo muestra el título: con solo «Descartar», lo escrito no se ve.
 
-**Siguiente paso:** respuesta del usuario sobre los tres desajustes; después, tarea 10.
+Aprobado el 2026-12-03: las propuestas 1 y 2, y «Descartar» + «Anotar como nuevo» (abre el formulario
+precargado y no guarda solo). También: un movimiento sin creador que no se ha subido es del usuario
+local, el aviso de «soy yo» lleva su texto y quitar un grupo del teléfono borra su historial. La 0006
+se generó con `drizzle-kit generate` y se editó a mano, como la 0005. La prueba de la 0005 ahora
+migra solo hasta la 0005.
+
+**Siguiente paso:** tarea 11 (aviso y borrador ante `not_allowed`).
