@@ -90,6 +90,11 @@ select set_eq(
     'private.can_edit_movement(uuid,uuid)',
     'private.can_rename_member(uuid,uuid,uuid)',
     'private.can_unlink_self(uuid)',
+    -- Historial para la app (group_history es SECURITY INVOKER).
+    'group_history(uuid,bigint,integer)',
+    'private.history_member(uuid,uuid)',
+    'private.history_changes(jsonb,jsonb)',
+    'private.history_label(uuid,text,jsonb)',
     'sync_pull_v2(jsonb,integer)',
     'leave_group(uuid)',
     'remove_access(uuid,uuid)',
@@ -122,7 +127,7 @@ select set_eq(
     'private.sync_apply_expense(jsonb,integer,uuid)',
     'private.sync_apply_transfer(jsonb,integer,uuid)'
   ],
-  'authenticated: EXECUTE solo en las funciones de las políticas, del trigger de columnas, de sync_push y sync_push_v2 (con sus permisos), de sync_pull, de sync_pull_v2, de leave_group, de remove_access y de las cinco RPC de invitaciones'
+  'authenticated: EXECUTE solo en las funciones de las políticas, del trigger de columnas, de sync_push y sync_push_v2 (con sus permisos), de sync_pull, de sync_pull_v2, de group_history, de leave_group, de remove_access y de las cinco RPC de invitaciones'
 );
 
 select is_empty(

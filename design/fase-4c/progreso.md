@@ -8,7 +8,7 @@ Rama `fase-4c-permisos`. Diseño en `diseno.md` y tareas en `plan.md`.
 - [x] Tarea 2: permiso sobre movimientos y `sync_push_v2`
 - [x] Tarea 3: segunda barrera en la tabla
 - [x] Tarea 4: nombres de miembros y «soy yo»
-- [ ] Tarea 5: `group_history`
+- [x] Tarea 5: `group_history`
 - [ ] Tarea 6: supresión del nombre (operador)
 - [ ] Tarea 7: privilegios, revisión y push n.º 1 🔒
 - [ ] Tarea 8: reglas de permiso en el dominio
@@ -35,5 +35,9 @@ Rama `fase-4c-permisos`. Diseño en `diseno.md` y tareas en `plan.md`.
   la 4b). Ahora prueba lo contrario y que sí edita lo que anotó él.
 - `012-acceso` probaba que un miembro desvinculaba su propio «soy yo» (4b). Con la decisión del
   2026-12-03 ahora recibe `forbidden` (v1) y su miembro, que sigue vinculado, no se borra.
+- `group_history` usa tres funciones de apoyo en `private` (`history_member`, `history_changes`,
+  `history_label`), con `EXECUTE` solo para `authenticated`. La primera entrada de una entidad no
+  trae `changes` (no hay anterior con qué comparar). Las entradas `access` llevan en `label` el
+  miembro de la cuenta afectada y su rol.
 
-**Siguiente paso:** tarea 5 (`group_history`).
+**Siguiente paso:** tarea 6 (supresión del nombre, operador).

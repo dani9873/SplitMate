@@ -925,3 +925,166 @@ begin
   return v_version;
 end;
 $$;
+
+-- =============================================================================================
+-- 5. Historial del grupo para la app
+-- =============================================================================================
+
+-- El miembro de un grupo que corresponde a una cuenta: el vinculado hoy o, si ya no lo está (salió,
+-- la expulsaron o borró su cuenta), el último que el historial muestra vinculado a ella. Así la app
+-- nombra a cada quien por su miembro y nunca recibe el id de la cuenta. Con los permisos de quien
+-- llama (RLS).
+create function private.history_member(p_group_id uuid, p_user_id uuid)
+returns uuid
+language sql
+stable
+set search_path = ''
+as $$
+  select case when p_user_id is null then null else coalesce(
+    (
+      select m.id from public.group_members m
+      where m.group_id = p_group_id and m.user_id = p_user_id
+      order by (m.deleted_at is null) desc, m.created_at, m.id
+      limit 1
+    ),
+    (
+      select l.entity_id from public.change_log l
+      where l.group_id = p_group_id
+        and l.entity = 'member'
+        and l.snapshot -> 0 -> 'row' ->> 'user_id' = p_user_id::text
+      order by l.id desc
+      limit 1
+    )
+  ) end;
+$$;
+
+-- Valor anterior y nuevo de los campos que la app muestra en una edición. archived sale de
+-- archived_at. Nulo si nada de eso cambió (por ejemplo, solo las notas, que no viajan).
+create function private.history_changes(p_prev jsonb, p_cur jsonb)
+returns jsonb
+language sql
+immutable
+set search_path = ''
+as $$
+  with v as (
+    select
+      case when p_prev ? 'archived_at'
+        then p_prev || jsonb_build_object('archived', p_prev -> 'archived_at' <> 'null'::jsonb)
+        else p_prev end as a,
+      case when p_cur ? 'archived_at'
+        then p_cur || jsonb_build_object('archived', p_cur -> 'archived_at' <> 'null'::jsonb)
+        else p_cur end as b
+  )
+  select jsonb_object_agg(k, jsonb_build_array(v.a -> k, v.b -> k))
+  from v, unnest(array[
+    'title', 'amount', 'currency', 'occurred_on', 'kind', 'from_member_id', 'to_member_id',
+    'display_name', 'name', 'archived'
+  ]) k
+  where p_prev is not null and p_cur is not null
+    and (v.a ? k or v.b ? k)
+    and (v.a -> k) is distinct from (v.b -> k);
+$$;
+
+-- Lo que hace falta para nombrar la cosa, según la entidad. Nunca notas ni ids de cuentas.
+create function private.history_label(p_group_id uuid, p_entity text, p_row jsonb)
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  select case p_entity
+    when 'expense' then jsonb_build_object('title', p_row -> 'title', 'kind', p_row -> 'kind',
+      'amount', p_row -> 'amount', 'currency', p_row -> 'currency')
+    when 'transfer' then jsonb_build_object('amount', p_row -> 'amount',
+      'currency', p_row -> 'currency', 'from_member_id', p_row -> 'from_member_id',
+      'to_member_id', p_row -> 'to_member_id')
+    when 'member' then jsonb_build_object('display_name', p_row -> 'display_name')
+    when 'category' then jsonb_build_object('name', p_row -> 'name')
+    when 'group' then jsonb_build_object('name', p_row -> 'name')
+    when 'access' then jsonb_build_object(
+      'member_id', private.history_member(p_group_id, (p_row ->> 'user_id')::uuid),
+      'role', p_row -> 'role')
+    else '{}'::jsonb
+  end;
+$$;
+
+-- Entradas del historial de un grupo con id mayor que p_after, en orden, hasta p_limit (1 a 200), y
+-- has_more. SECURITY INVOKER: la RLS de change_log (can_access_group) decide qué se ve; una cuenta
+-- sin acceso recibe una lista vacía.
+create function public.group_history(
+  p_group_id uuid,
+  p_after bigint default 0,
+  p_limit integer default 200
+)
+returns jsonb
+language plpgsql
+stable
+security invoker
+set search_path = ''
+as $$
+declare
+  v_entries jsonb;
+  v_found integer;
+begin
+  if (select auth.uid()) is null then
+    raise exception 'Se necesita una sesión' using errcode = 'insufficient_privilege';
+  end if;
+  if p_group_id is null or p_after is null or p_after < 0 then
+    raise exception 'p_group_id y p_after son obligatorios' using errcode = '22023';
+  end if;
+  if p_limit is null or p_limit not between 1 and 200 then
+    raise exception 'p_limit va de 1 a 200' using errcode = '22023';
+  end if;
+
+  select count(*)::integer into v_found
+  from (
+    select 1 from public.change_log l
+    where l.group_id = p_group_id and l.id > p_after
+    order by l.id
+    limit p_limit + 1
+  ) c;
+
+  select coalesce(jsonb_agg(e.entry order by e.id), '[]'::jsonb) into v_entries
+  from (
+    select l.id, jsonb_build_object(
+      'id', l.id,
+      'entity', l.entity,
+      'entity_id', l.entity_id,
+      'action', l.action,
+      'fields', to_jsonb(l.fields),
+      'changed_at', l.changed_at,
+      'actor_member_id', private.history_member(l.group_id, l.actor),
+      'label', private.history_label(l.group_id, l.entity, l.snapshot -> 0 -> 'row'),
+      'changes', case when l.action = 'update' then private.history_changes(
+        (
+          select p.snapshot -> 0 -> 'row' from public.change_log p
+          where p.group_id = l.group_id and p.entity_id = l.entity_id and p.id < l.id
+          order by p.id desc
+          limit 1
+        ),
+        l.snapshot -> 0 -> 'row'
+      ) end
+    ) as entry
+    from public.change_log l
+    where l.group_id = p_group_id and l.id > p_after
+    order by l.id
+    limit p_limit
+  ) e;
+
+  return jsonb_build_object('entries', v_entries, 'has_more', v_found > p_limit);
+end;
+$$;
+
+revoke all on function private.history_member(uuid, uuid)
+  from public, anon, authenticated, service_role;
+revoke all on function private.history_changes(jsonb, jsonb)
+  from public, anon, authenticated, service_role;
+revoke all on function private.history_label(uuid, text, jsonb)
+  from public, anon, authenticated, service_role;
+revoke all on function public.group_history(uuid, bigint, integer)
+  from public, anon, authenticated, service_role;
+-- group_history corre como authenticated y llama a las tres de apoyo (fuera de la Data API).
+grant execute on function private.history_member(uuid, uuid) to authenticated;
+grant execute on function private.history_changes(jsonb, jsonb) to authenticated;
+grant execute on function private.history_label(uuid, text, jsonb) to authenticated;
+grant execute on function public.group_history(uuid, bigint, integer) to authenticated;
