@@ -1,6 +1,7 @@
 export {
   discardConflict,
   getConflict,
+  isWhoIAmAttempt,
   listConflicts,
   recordConflict,
   type ConflictDraft,
@@ -9,6 +10,7 @@ export {
 export { createSyncRemote, SyncTransportError, type RpcCall, type SyncRemote } from './remote';
 export { forgetGroupDownload } from './pull';
 export { createSyncStore, type SyncStore } from './store';
+export { historyPageSchema, MAX_HISTORY_PAGE } from './wire';
 export type {
   ApplyOutcome,
   BatchLimits,
@@ -20,6 +22,12 @@ export type {
 export { listPendingUnits, readUnit, type UnitRef, type UnitState } from './units';
 export type {
   FailReason,
+  HistoryAction,
+  HistoryChanges,
+  HistoryEntity,
+  HistoryEntry,
+  HistoryLabel,
+  HistoryPage,
   Mutation,
   PullCursor,
   PullCursorObject,

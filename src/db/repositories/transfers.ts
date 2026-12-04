@@ -4,6 +4,8 @@ import { convert, money } from '@/domain';
 
 import { transfers } from '../schema';
 import { conflict, invalid, notFound, parse, ruleViolation } from './errors';
+import { requireMovementPermission } from './permissions';
+import { readLocalUser } from './profile';
 import { listMembers, requireWritableGroup, type Group } from './queries';
 import type { AppDatabase, RepositoryContext } from './types';
 import { addTransferSchema, type AddTransferInput } from './validation';
@@ -104,7 +106,13 @@ export function createTransfersRepository(ctx: RepositoryContext) {
       const now = deps.now();
       const row = db
         .insert(transfers)
-        .values({ id: deps.newId(), createdAt: now, updatedAt: now, ...values })
+        .values({
+          id: deps.newId(),
+          createdAt: now,
+          updatedAt: now,
+          createdBy: readLocalUser(db)?.id ?? null,
+          ...values,
+        })
         .returning()
         .get();
       ctx.notify(['transfers'], [group.id]);
@@ -125,6 +133,7 @@ export function createTransfersRepository(ctx: RepositoryContext) {
         throw invalid('Una transferencia no cambia de grupo');
       }
       const group = requireWritableGroup(db, current.groupId);
+      requireMovementPermission(db, current);
       const allowed = new Set([
         ...listMembers(db, group.id).map((m) => m.id),
         current.fromMemberId,
@@ -144,6 +153,7 @@ export function createTransfersRepository(ctx: RepositoryContext) {
         throw notFound('La transferencia');
       }
       requireWritableGroup(db, current.groupId);
+      requireMovementPermission(db, current);
       updateVersioned(current, expectedVersion, { deletedAt: deps.now() });
     },
 
@@ -154,6 +164,7 @@ export function createTransfersRepository(ctx: RepositoryContext) {
         throw notFound('La transferencia borrada');
       }
       const group = requireWritableGroup(db, removed.groupId);
+      requireMovementPermission(db, removed);
       if (group.currency !== removed.groupCurrency) {
         throw ruleViolation(
           'CURRENCY_CHANGED',

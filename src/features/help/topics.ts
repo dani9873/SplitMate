@@ -72,7 +72,31 @@ export const HELP_TOPICS = {
   }),
   whoAreYou: (t: TFunction) => ({
     title: t('help.whoAreYou.title'),
-    sections: [{ text: t('help.whoAreYou.existing') }, { text: t('help.whoAreYou.new') }],
+    sections: [
+      { text: t('help.whoAreYou.existing') },
+      { text: t('help.whoAreYou.new') },
+      { text: t('help.whoAreYou.later') },
+    ],
+  }),
+  whoAmILocked: (t: TFunction) => ({
+    title: t('help.whoAmILocked.title'),
+    sections: [{ text: t('help.whoAmILocked.why') }, { text: t('help.whoAmILocked.owner') }],
+  }),
+  history: (t: TFunction) => ({
+    title: t('help.history.title'),
+    sections: [
+      { text: t('help.history.what') },
+      { text: t('help.history.keep') },
+      { text: t('help.history.deleted') },
+    ],
+  }),
+  movementPermissions: (t: TFunction) => ({
+    title: t('help.movementPermissions.title'),
+    sections: [
+      { text: t('help.movementPermissions.who') },
+      { text: t('help.movementPermissions.add') },
+      { text: t('help.movementPermissions.history') },
+    ],
   }),
   balances: (t: TFunction) => ({
     title: t('help.balances.title'),

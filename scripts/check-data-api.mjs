@@ -1,6 +1,6 @@
 // Comprueba por REST, contra el proyecto de Supabase, los privilegios de la Data API: anon sin
 // acceso a ninguna tabla ni RPC, y authenticated con los suyos (lee las tablas, crea y lee su
-// perfil, no ve ni crea perfiles ajenos, no borra filas, ejecuta sync_pull, sync_pull_v2 y sync_push,
+// perfil, no ve ni crea perfiles ajenos, no borra filas, ejecuta sync_pull_v2, sync_push y sync_push_v2,
 // lee group_access sin escribirla, no escribe en change_log, no escribe en los grupos fuera de
 // sync_push, no sale ni quita el acceso a un grupo ajeno y no crea, lista ni revoca enlaces de
 // invitación ajenos; con un token inventado recibe SMINV). Detecta lo que pgTAP no ve: cambios
@@ -124,6 +124,15 @@ check('no ejecuta sync_push', denied(anonPush), describe(anonPush));
 
 const anonPullV2 = await request('POST', '/rest/v1/rpc/sync_pull_v2', { body: { p_cursors: {} } });
 check('no ejecuta sync_pull_v2', denied(anonPullV2), describe(anonPullV2));
+// Fase 4c.
+const anonPushV2 = await request('POST', '/rest/v1/rpc/sync_push_v2', {
+  body: { p_mutations: [] },
+});
+check('no ejecuta sync_push_v2', denied(anonPushV2), describe(anonPushV2));
+const anonHistory = await request('POST', '/rest/v1/rpc/group_history', {
+  body: { p_group_id: randomUUID() },
+});
+check('no ejecuta group_history', denied(anonHistory), describe(anonHistory));
 const anonLeave = await request('POST', '/rest/v1/rpc/leave_group', {
   body: { p_group_id: randomUUID() },
 });
@@ -213,6 +222,45 @@ try {
       pullV2.json.lost.length === 0,
     describe(pullV2),
   );
+  // Fase 4c: sync_push_v2, el historial y el creador de los movimientos.
+  const pushV2 = await request('POST', '/rest/v1/rpc/sync_push_v2', {
+    token,
+    body: { p_mutations: [] },
+  });
+  check(
+    'ejecuta sync_push_v2 con una lista vacía',
+    pushV2.status === 200 && Array.isArray(pushV2.json) && pushV2.json.length === 0,
+    describe(pushV2),
+  );
+  const history = await request('POST', '/rest/v1/rpc/group_history', {
+    token,
+    body: { p_group_id: randomUUID() },
+  });
+  check(
+    'group_history de un grupo ajeno devuelve una lista vacía',
+    history.status === 200 &&
+      Array.isArray(history.json?.entries) &&
+      history.json.entries.length === 0 &&
+      history.json.has_more === false,
+    describe(history),
+  );
+  const creator = await request('PATCH', `/rest/v1/expenses?id=eq.${randomUUID()}`, {
+    token,
+    body: { created_by: me },
+  });
+  check('no escribe created_by de un movimiento', denied(creator), describe(creator));
+  for (const name of ['redact_member_name', 'sync_push_run', 'can_edit_movement']) {
+    const r = await request('POST', `/rest/v1/rpc/${name}`, { token, body: {} });
+    check(`no llega a private.${name} (fuera de la Data API)`, r.status >= 400, `${r.status}`);
+  }
+  // Un JWT con la firma alterada no llega a Postgres: PostgREST lo rechaza con 401.
+  const forged = `${token.slice(0, -4)}${token.slice(-4) === 'AAAA' ? 'BBBB' : 'AAAA'}`;
+  const forgedPush = await request('POST', '/rest/v1/rpc/sync_push_v2', {
+    token: forged,
+    body: { p_mutations: [] },
+  });
+  check('un JWT con la firma alterada da 401', forgedPush.status === 401, describe(forgedPush));
+
   const accessRead = await request('GET', '/rest/v1/group_access?select=*', { token });
   check(
     'lee group_access (vacía: no tiene grupos)',

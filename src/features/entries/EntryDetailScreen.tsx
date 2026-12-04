@@ -1,13 +1,21 @@
-import { FileQuestion, Pencil, Trash2 } from 'lucide-react-native';
+import { ArchiveRestore, FileQuestion, Pencil, Trash2 } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 import { ALL_TABLES } from '@/db/changes';
 import { useDatabase } from '@/db/DatabaseProvider';
-import type { ActivityItem, ActivityShare, Repositories } from '@/db/repositories';
+import {
+  effectiveCreator,
+  type ActivityItem,
+  type ActivityShare,
+  type FoundActivity,
+  type Repositories,
+} from '@/db/repositories';
 import { useLiveQuery } from '@/db/use-live-query';
+import { canEditMovement } from '@/domain';
 import { useFormatters } from '@/i18n';
 import {
+  Banner,
   Button,
   Card,
   cn,
@@ -22,6 +30,7 @@ import {
 
 import { CategoryIcon, useCategoryLabel } from '../categories';
 import { describeError } from '../errors/describe-error';
+import { HelpTopic } from '../help';
 import { ScreenHeader, useRouteId } from '../navigation';
 import { useUndo } from '../undo';
 import { useGuardedRouter } from '@/features/navigation/use-guarded-router';
@@ -30,20 +39,52 @@ interface DetailData {
   readonly item: ActivityItem;
   readonly archived: boolean;
   readonly category: { key: string | null; name: string | null; icon: string } | null;
+  /** Quién lo anotó: esta cuenta, o el nombre de su miembro (nulo si ya no está o no se sabe). */
+  readonly creator: { readonly mine: boolean; readonly name: string | null };
+  /** Esta cuenta puede editarlo y eliminarlo. */
+  readonly canEdit: boolean;
+  /** Eliminado: se llega desde el historial y es de solo lectura, salvo restaurar. */
+  readonly deleted: boolean;
+}
+
+/** Quién anotó el movimiento y si esta cuenta lo puede cambiar. */
+function readOwnership(
+  repos: Repositories,
+  found: FoundActivity,
+): Pick<DetailData, 'creator' | 'canEdit'> {
+  const { groupId } = found.ownership;
+  const context = repos.access.permissions(groupId);
+  const creatorId = effectiveCreator(found.ownership, context.localUserId);
+  const mine = creatorId !== null && creatorId === context.localUserId;
+  const member =
+    creatorId === null
+      ? undefined
+      : repos.members.listByGroup(groupId).find((m) => m.userId === creatorId);
+  return {
+    creator: { mine, name: member?.displayName ?? null },
+    canEdit: canEditMovement(context, creatorId),
+  };
 }
 
 function readDetail(repos: Repositories, groupId: string, entryId: string): DetailData | null {
   const group = repos.groups.get(groupId);
-  const item = repos.activity.list({ groupId }).find((entry) => entry.id === entryId);
-  if (!group || !item) {
+  const found = repos.activity.find(groupId, entryId);
+  if (!group || !found) {
     return null;
   }
+  const { item } = found;
   const category =
     item.kind === 'transfer' || !item.categoryId
       ? null
       : (repos.categories.list().find((c) => c.id === item.categoryId) ?? null);
   // Archivado o sin acceso: de solo lectura.
-  return { item, archived: group.archivedAt !== null || group.accessLostAt !== null, category };
+  return {
+    item,
+    archived: group.archivedAt !== null || group.accessLostAt !== null,
+    category,
+    deleted: found.deleted,
+    ...readOwnership(repos, found),
+  };
 }
 
 /** Detalle de un movimiento: quién pagó, cómo se dividió y la tasa si hubo conversión. */
@@ -95,7 +136,7 @@ function DetailContent({ data }: { data: DetailData }) {
   const { money, day, decimalSeparator } = useFormatters();
   const { colors } = useAppTheme();
   const categoryLabel = useCategoryLabel();
-  const { item, archived, category } = data;
+  const { item, archived, category, creator, canEdit, deleted } = data;
   const converted = item.amount.currency !== item.groupAmount.currency;
   const title =
     item.kind === 'transfer'
@@ -126,9 +167,24 @@ function DetailContent({ data }: { data: DetailData }) {
     router.back();
   };
 
+  const restore = () => {
+    try {
+      if (item.kind === 'transfer') {
+        repos.transfers.restore(item.id, item.version);
+      } else {
+        repos.expenses.restore(item.id, item.version);
+      }
+    } catch (error) {
+      offerUndo({ message: describeError(error, t), undo: () => {} });
+    }
+  };
+
   return (
     <>
       <ScreenHeader title={title} />
+      {deleted ? (
+        <Banner icon={Trash2} tone="warning" message={t('entries.detail.deletedNotice')} />
+      ) : null}
       <View className="items-center gap-2 py-2">
         <View className="h-14 w-14 items-center justify-center rounded-2xl bg-primary-soft">
           <CategoryIcon
@@ -151,6 +207,13 @@ function DetailContent({ data }: { data: DetailData }) {
             {categoryLabel(category)}
           </Text>
         ) : null}
+        <Text variant="caption" tone="muted">
+          {creator.mine
+            ? t('entries.detail.createdByYou')
+            : creator.name
+              ? t('entries.detail.createdBy', { name: creator.name })
+              : t('entries.detail.createdByUnknown')}
+        </Text>
       </View>
 
       {item.kind === 'transfer' ? (
@@ -192,7 +255,25 @@ function DetailContent({ data }: { data: DetailData }) {
         </Text>
       ) : null}
 
-      {archived ? null : (
+      {archived ? null : !canEdit ? (
+        // La acción no se ofrece; el servidor la rechazaría igual.
+        <View className="flex-row items-center gap-2">
+          <Text tone="muted" className="flex-1">
+            {creator.name
+              ? t('entries.detail.onlyCreator', { name: creator.name })
+              : t('entries.detail.onlyOwner')}
+          </Text>
+          <HelpTopic topic="movementPermissions" />
+        </View>
+      ) : deleted ? (
+        <Button
+          testID="restore-entry"
+          label={t('entries.detail.restore')}
+          icon={ArchiveRestore}
+          variant="secondary"
+          onPress={restore}
+        />
+      ) : (
         <View className="flex-row gap-3">
           <Button
             testID="edit-entry"

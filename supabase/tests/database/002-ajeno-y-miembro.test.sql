@@ -3,7 +3,7 @@
 -- los edita nadie: una edición del gasto crea filas nuevas. Nadie borra filas de verdad, un ex
 -- miembro pierde el acceso y anon no llega a nada.
 begin;
-select plan(69);
+select plan(73);
 
 select tests.crear_mundo();
 
@@ -255,13 +255,14 @@ select lives_ok(
   $$,
   'expenses: un miembro registra un ingreso con una categoría predefinida'
 );
-select isnt_empty(
-  $$ update public.expenses set title = 'Cena de despedida' where id = tests.id('gasto_viaje') returning id $$,
-  'expenses: un miembro edita un gasto'
+-- Fase 4c: solo el creador o el dueño cambian un movimiento. La Cena la anotó Ana (dueña).
+select throws_ok(
+  $$ update public.expenses set title = 'Cena de despedida' where id = tests.id('gasto_viaje') $$,
+  '42501', null, 'expenses: un miembro no edita un gasto que anotó otra persona'
 );
 select isnt_empty(
-  $$ update public.expenses set deleted_at = now() where id = tests.id('gasto_viaje') returning id $$,
-  'expenses: un miembro borra un gasto (borrado lógico)'
+  $$ update public.expenses set title = 'Reembolso del hotel' where id = tests.id('nuevo_3') returning id $$,
+  'expenses: un miembro edita un movimiento que anotó'
 );
 
 select results_eq(
@@ -272,17 +273,28 @@ select results_eq(
 select lives_ok(
   $$
     insert into public.expense_payers (id, group_id, expense_id, member_id, amount, group_amount)
-    values (tests.id('nuevo_1'), tests.id('viaje'), tests.id('gasto_viaje'), tests.id('viaje_beto'), 1000, 1000)
+    values (tests.id('nuevo_1'), tests.id('viaje'), tests.id('nuevo_3'), tests.id('viaje_beto'), 500, 500)
   $$,
-  'expense_payers: un miembro agrega un pagador'
+  'expense_payers: un miembro agrega un pagador a un movimiento que anotó'
+);
+select throws_ok(
+  $$
+    insert into public.expense_payers (id, group_id, expense_id, member_id, amount, group_amount)
+    values (tests.id('nuevo_2'), tests.id('viaje'), tests.id('gasto_viaje'), tests.id('viaje_beto'), 1000, 1000)
+  $$,
+  '42501', null, 'expense_payers: pero no a un gasto que anotó otra persona'
 );
 select throws_ok(
   $$ update public.expense_payers set amount = 2000, group_amount = 2000 where id = tests.id('pago_viaje') $$,
   '42501', null, 'expense_payers: un pagador no se edita; la edición del gasto crea otro'
 );
 select isnt_empty(
-  $$ update public.expense_payers set deleted_at = now() where id = tests.id('pago_viaje') returning id $$,
-  'expense_payers: un miembro borra un pagador (borrado lógico)'
+  $$ update public.expense_payers set deleted_at = now() where id = tests.id('nuevo_1') returning id $$,
+  'expense_payers: un miembro borra un pagador de su movimiento (borrado lógico)'
+);
+select throws_ok(
+  $$ update public.expense_payers set deleted_at = now() where id = tests.id('pago_viaje') $$,
+  '42501', null, 'expense_payers: pero no el de un gasto ajeno'
 );
 
 select results_eq(
@@ -293,17 +305,28 @@ select results_eq(
 select lives_ok(
   $$
     insert into public.expense_splits (id, group_id, expense_id, member_id, amount, group_amount)
-    values (tests.id('nuevo_1'), tests.id('viaje'), tests.id('gasto_viaje'), tests.id('viaje_xime'), 0, 0)
+    values (tests.id('nuevo_1'), tests.id('viaje'), tests.id('nuevo_3'), tests.id('viaje_xime'), 0, 0)
   $$,
-  'expense_splits: un miembro agrega una parte'
+  'expense_splits: un miembro agrega una parte a un movimiento que anotó'
+);
+select throws_ok(
+  $$
+    insert into public.expense_splits (id, group_id, expense_id, member_id, amount, group_amount)
+    values (tests.id('nuevo_2'), tests.id('viaje'), tests.id('gasto_viaje'), tests.id('viaje_xime'), 0, 0)
+  $$,
+  '42501', null, 'expense_splits: pero no a un gasto que anotó otra persona'
 );
 select throws_ok(
   $$ update public.expense_splits set input_value = 1 where id = tests.id('parte_viaje_ana') $$,
   '42501', null, 'expense_splits: una parte no se edita; la edición del gasto crea otra'
 );
 select isnt_empty(
-  $$ update public.expense_splits set deleted_at = now() where id = tests.id('parte_viaje_ana') returning id $$,
-  'expense_splits: un miembro borra una parte (borrado lógico)'
+  $$ update public.expense_splits set deleted_at = now() where id = tests.id('nuevo_1') returning id $$,
+  'expense_splits: un miembro borra una parte de su movimiento (borrado lógico)'
+);
+select throws_ok(
+  $$ update public.expense_splits set deleted_at = now() where id = tests.id('parte_viaje_ana') $$,
+  '42501', null, 'expense_splits: pero no la de un gasto ajeno'
 );
 
 select results_eq(
@@ -324,11 +347,11 @@ select lives_ok(
 );
 select isnt_empty(
   $$ update public.transfers set amount = 1600, group_amount = 1600 where id = tests.id('transf_viaje') returning id $$,
-  'transfers: un miembro edita una transferencia'
+  'transfers: un miembro edita una transferencia que anotó'
 );
 select isnt_empty(
   $$ update public.transfers set deleted_at = now() where id = tests.id('transf_viaje') returning id $$,
-  'transfers: un miembro borra una transferencia (borrado lógico)'
+  'transfers: un miembro borra una transferencia que anotó (borrado lógico)'
 );
 
 -- Ni un miembro borra filas de verdad.

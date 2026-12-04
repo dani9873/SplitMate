@@ -314,15 +314,17 @@ insert into res select 'beto_yo', public.sync_push(jsonb_build_array(
   tests.mt(1021, 'member', 1, tests.d_miembro_viaje('viaje_beto', jsonb_build_object('user_id', null)))
 ));
 select is(tests.re('beto_yo', 0), 'member_linked', 'Tampoco se borra su propio miembro mientras tenga acceso');
-select is(tests.st('beto_yo', 1), 'applied', 'Pero sí desvincula su propio "soy yo"');
+-- Fase 4c: en un grupo compartido solo el dueño cambia su «soy yo» (017-nombres). Con la v1, la
+-- app vieja recibe forbidden.
+select is(tests.re('beto_yo', 1), 'forbidden', 'Ni desvincula su propio "soy yo" (Fase 4c)');
 select isnt_empty(
   $$ select id from public.groups where id = tests.id('viaje') $$,
-  'Y desvincularse no le quita el acceso'
+  'Y sigue con acceso'
 );
 insert into res select 'beto_borra', public.sync_push(jsonb_build_array(
-  tests.mt(1022, 'member', 2, tests.d_miembro_viaje('viaje_beto', jsonb_build_object('deleted', true)))
+  tests.mt(1022, 'member', 1, tests.d_miembro_viaje('viaje_beto', jsonb_build_object('user_id', tests.id('beto'), 'deleted', true)))
 ));
-select is(tests.st('beto_borra'), 'applied', 'Ya sin vínculo, ese miembro se borra como cualquier otro');
+select is(tests.re('beto_borra'), 'member_linked', 'Su miembro sigue vinculado, así que no se borra');
 reset role;
 
 -- leave_group ---------------------------------------------------------------------------------------

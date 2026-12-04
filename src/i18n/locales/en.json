@@ -109,7 +109,8 @@
       "deleteConfirm": "Delete group",
       "needInternet": "This needs an internet connection. Try again when it's back.",
       "accessActionFailed": "That couldn't be completed. Try again.",
-      "forbidden": "Only the group owner can do this."
+      "forbidden": "Only the group owner can do this.",
+      "whoAmILocked": "You chose {{name}} when you joined. To change it, leave the group and join again with a new link."
     },
     "lostBadge": "No access",
     "summaryLineLost": "{{members}} · {{currency}} · {{lost}}",
@@ -423,7 +424,14 @@
         "expense": "Expense deleted",
         "income": "Income deleted",
         "transfer": "Payment deleted"
-      }
+      },
+      "createdBy": "Added by {{name}}",
+      "createdByYou": "You added it",
+      "createdByUnknown": "Added by someone who is no longer in the group",
+      "onlyCreator": "Only {{name}} or the group owner can change it",
+      "onlyOwner": "Only the group owner can change it",
+      "deletedNotice": "This entry is deleted.",
+      "restore": "Restore"
     }
   },
   "categories": {
@@ -460,7 +468,8 @@
       "CURRENCY_CHANGED": "The group changed currency after this entry was recorded, so it can't be restored. Record it again.",
       "GROUP_ARCHIVED": "The group is archived: restore it to make changes.",
       "GROUP_ACCESS_LOST": "You no longer have access to this group: it's read-only.",
-      "MEMBER_LINKED": "That person has an account in the group. Remove their access before removing them."
+      "MEMBER_LINKED": "That person has an account in the group. Remove their access before removing them.",
+      "NOT_ALLOWED": "You don't have permission: only whoever added it or the group owner can change it."
     },
     "domain": {
       "UNKNOWN_CURRENCY": "That currency isn't available.",
@@ -654,12 +663,15 @@
       "quotaGroups": "\"{{label}}\" wasn't saved: you reached the maximum number of groups. It was kept as a draft.",
       "quotaMembers": "\"{{label}}\" wasn't saved: the group reached its maximum number of members. It was kept as a draft.",
       "quotaCategories": "\"{{label}}\" wasn't saved: the group reached its maximum number of categories. It was kept as a draft.",
-      "quotaMovements": "\"{{label}}\" wasn't saved: the group reached its maximum number of entries. It was kept as a draft."
+      "quotaMovements": "\"{{label}}\" wasn't saved: the group reached its maximum number of entries. It was kept as a draft.",
+      "notAllowedMovement": "You can't change \"{{label}}\": only whoever added it or the group owner can. Your change was kept as a draft.",
+      "notAllowedMember": "Only the owner can change that member. Your change was kept as a draft.",
+      "notAllowedWhoIAm": "Only the owner can change who you are in this group. Your change was kept as a draft."
     },
     "review": {
       "open": "Review",
       "title": "Changes to review",
-      "intro": "Someone else changed the same thing before you. What you see in the app is the current version; yours is saved here and isn't lost until you decide.",
+      "intro": "These changes of yours weren't applied. What you see in the app is the current version; yours is saved here and isn't lost until you decide.",
       "mine": "Your version",
       "current": "Current",
       "yes": "Yes",
@@ -682,7 +694,10 @@
         "quotaGroups": "Not saved: you reached the maximum number of groups.",
         "quotaMembers": "Not saved: the group reached its maximum number of members.",
         "quotaCategories": "Not saved: the group reached its maximum number of categories.",
-        "quotaMovements": "Not saved: the group reached its maximum number of entries."
+        "quotaMovements": "Not saved: the group reached its maximum number of entries.",
+        "notAllowedMovement": "Only whoever added it or the group owner can change it.",
+        "notAllowedMember": "Only the owner can change that member.",
+        "notAllowedWhoIAm": "Only the owner can change who you are in this group."
       },
       "field": {
         "name": "Name",
@@ -703,9 +718,12 @@
         "keep": "Keep",
         "useMine": "Use mine",
         "keepCurrent": "Keep the current one",
-        "understood": "Got it"
+        "understood": "Got it",
+        "addAsNew": "Add as new"
       },
-      "memberLinkedHint": "To remove them from the group, remove their access first from the group settings."
+      "memberLinkedHint": "To remove them from the group, remove their access first from the group settings.",
+      "notAllowedMovementHint": "What you typed is saved. You can add it as a new entry: the original doesn't change.",
+      "notAllowedDeletionHint": "You tried to delete it. It stays as it was."
     },
     "lost_one": "{{count}} change won't be uploaded: you no longer have access",
     "lost_other": "{{count}} changes won't be uploaded: you no longer have access",
@@ -897,7 +915,8 @@
     "whoAreYou": {
       "title": "Who are you?",
       "existing": "If your name is on the list, pick it: the expenses and balances under that name become yours.",
-      "new": "If it isn't, choose “I'm someone new”: you join with no earlier entries."
+      "new": "If it isn't, choose “I'm someone new”: you join with no earlier entries.",
+      "later": "Afterwards you can only change it by leaving the group and joining again with a new link."
     },
     "balances": {
       "title": "Balances",
@@ -910,6 +929,101 @@
       "few": "To settle up with as few payments as possible. So you might pay someone you didn't share that expense with.",
       "example": "Example: if Ana owes Beto 10 and Beto owes Carla 10, it is enough for Ana to pay Carla 10.",
       "markPaid": "“Mark as paid” records the payment once you have paid outside the app. SplitMate doesn't move money."
+    },
+    "whoAmILocked": {
+      "title": "Your name in this group",
+      "why": "In a shared group your name stays fixed, so nobody can take someone else's.",
+      "owner": "Only the group owner can change who they are."
+    },
+    "movementPermissions": {
+      "title": "Who can change an entry",
+      "who": "Only whoever added it and the group owner can edit, delete or restore it.",
+      "add": "Anyone can add new entries. If you spot a mistake, ask whoever added it or the owner to fix it.",
+      "history": "Every change is kept in the group's history, with who made it."
+    },
+    "history": {
+      "title": "Group history",
+      "what": "It shows who added, changed or deleted each thing, and when.",
+      "keep": "Nobody can erase or edit it, not even the group owner.",
+      "deleted": "Tap an entry to see it. A deleted one can be restored if you have permission."
+    }
+  },
+  "history": {
+    "title": "History",
+    "open": "Group history",
+    "unknownMember": "Someone no longer here",
+    "offline": "You're offline: this is what was already downloaded.",
+    "failed": "Couldn't update the history.",
+    "retry": "Try again",
+    "updating": "Looking for new changes…",
+    "more": "Load more",
+    "moreHint": "There are newer changes still to download.",
+    "emptyTitle": "No changes yet",
+    "emptyDescription": "Once the group syncs, you'll see here who did what.",
+    "entry": {
+      "expenseCreate": "{{actor}} added “{{title}}” · {{amount}}",
+      "incomeCreate": "{{actor}} added the income “{{title}}” · {{amount}}",
+      "delete": "{{actor}} deleted “{{title}}”",
+      "restore": "{{actor}} restored “{{title}}”",
+      "unchanged": "{{actor}} saved “{{title}}” with no changes",
+      "changed": "{{actor}} changed “{{title}}”",
+      "many": "{{actor}} changed “{{title}}”: {{list}}",
+      "only": {
+        "amount": "{{actor}} changed the amount of “{{title}}” from {{from}} to {{to}}",
+        "title": "{{actor}} renamed “{{from}}” to “{{title}}”",
+        "kind": "{{actor}} changed the type of “{{title}}”",
+        "date": "{{actor}} changed the date of “{{title}}”",
+        "category": "{{actor}} changed the category of “{{title}}”",
+        "notes": "{{actor}} changed the notes of “{{title}}”",
+        "payers": "{{actor}} changed who paid for “{{title}}”",
+        "splits": "{{actor}} changed the split of “{{title}}”",
+        "rate": "{{actor}} changed the exchange rate of “{{title}}”"
+      },
+      "transferCreate": "{{actor}} added a payment from {{from}} to {{to}} · {{amount}}",
+      "transferDelete": "{{actor}} deleted the payment from {{from}} to {{to}} · {{amount}}",
+      "transferRestore": "{{actor}} restored the payment from {{from}} to {{to}} · {{amount}}",
+      "transferChanged": "{{actor}} changed the payment from {{from}} to {{to}}: {{list}}",
+      "transferTouched": "{{actor}} changed the payment from {{from}} to {{to}}",
+      "memberCreate": "{{actor}} added {{name}}",
+      "memberSelfCreate": "{{name}} was added as a member",
+      "memberDelete": "{{actor}} removed {{name}}",
+      "memberRestore": "{{actor}} added {{name}} back",
+      "memberChanged": "{{actor}} changed {{name}}'s details",
+      "rename": "{{actor}} renamed {{from}} to {{to}}",
+      "renameSelf": "{{from}} is now called {{to}}",
+      "link": "{{actor}} changed the account linked to {{name}}",
+      "linkSelf": "The account linked to {{name}} changed",
+      "redact": "The SplitMate team updated a name at the person's request",
+      "joined": "{{name}} joined the group",
+      "rejoined": "{{name}} came back to the group",
+      "left": "{{name}} left the group",
+      "removedAccess": "{{actor}} removed {{name}}'s access",
+      "newOwner": "{{name}} became the group owner",
+      "accessChanged": "{{actor}} changed {{name}}'s access",
+      "groupCreate": "{{actor}} created the group “{{name}}”",
+      "groupDelete": "{{actor}} deleted the group “{{name}}”",
+      "groupRestore": "{{actor}} recovered the group “{{name}}”",
+      "groupRename": "{{actor}} renamed the group from “{{from}}” to “{{to}}”",
+      "groupCurrency": "{{actor}} changed the group's currency to {{to}}",
+      "groupChanged": "{{actor}} changed the group's details",
+      "archive": "{{actor}} archived the group",
+      "unarchive": "{{actor}} unarchived the group",
+      "categoryCreate": "{{actor}} created the category “{{name}}”",
+      "categoryDelete": "{{actor}} deleted the category “{{name}}”",
+      "categoryRestore": "{{actor}} restored the category “{{name}}”",
+      "categoryChanged": "{{actor}} changed the category “{{name}}”"
+    },
+    "aspect": {
+      "amount": "the amount ({{from}} → {{to}})",
+      "title": "the title (was “{{from}}”)",
+      "kind": "the type",
+      "date": "the date",
+      "category": "the category",
+      "notes": "the notes",
+      "payers": "who paid",
+      "splits": "the split",
+      "rate": "the exchange rate",
+      "people": "who pays whom"
     }
   }
 }

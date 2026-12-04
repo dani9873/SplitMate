@@ -9,6 +9,7 @@ import {
   groupAccess,
   groupMembers,
   groups,
+  historyEntries,
   invitationLinks,
   syncConflicts,
   syncCursors,
@@ -17,6 +18,7 @@ import {
   transfers,
 } from '../schema';
 import { invalid, notFound } from './errors';
+import { readPermissionContext } from './permissions';
 import { readLocalUser } from './profile';
 import type { AppDatabase, RepositoryContext } from './types';
 
@@ -78,6 +80,11 @@ export function createAccessRepository(ctx: RepositoryContext) {
     /** Las cuentas con acceso activo al grupo. Vacío si el grupo todavía no bajó su acceso. */
     listActive,
 
+    /** Qué puede cambiar esta cuenta en el grupo, para las reglas del dominio. */
+    permissions(groupId: string) {
+      return readPermissionContext(db, groupId);
+    },
+
     /**
      * Mi papel en el grupo: `owner` o `member`; `null` si ya no tengo acceso. Un grupo que todavía
      * no tiene filas de acceso (lo creé aquí y no se ha subido) es mío.
@@ -102,7 +109,8 @@ export function createAccessRepository(ctx: RepositoryContext) {
 
     /**
      * Quita de este teléfono un grupo al que ya no se tiene acceso, con todo lo suyo: movimientos,
-     * miembros, accesos, cursores, páginas guardadas, enlaces, borradores y envíos sin subir. No se
+     * miembros, accesos, cursores, páginas guardadas, enlaces, borradores, historial y envíos sin
+     * subir. No se
      * puede deshacer. Un grupo con acceso no se quita por aquí.
      */
     removeFromPhone(groupId: string): void {
@@ -130,6 +138,7 @@ export function createAccessRepository(ctx: RepositoryContext) {
         tx.delete(syncConflicts).where(eq(syncConflicts.groupId, groupId)).run();
         tx.delete(syncCursors).where(eq(syncCursors.groupId, groupId)).run();
         tx.delete(syncPullPages).where(eq(syncPullPages.groupId, groupId)).run();
+        tx.delete(historyEntries).where(eq(historyEntries.groupId, groupId)).run();
         tx.delete(groups).where(eq(groups.id, groupId)).run();
       });
       ctx.notify([...ALL_TABLES, 'sync_conflicts'], [groupId]);

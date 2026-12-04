@@ -26,6 +26,8 @@ export interface SyncNotice {
   readonly serverDeleted: boolean;
   readonly wasNew: boolean;
   readonly wasDeletion: boolean;
+  /** Un `not_allowed` de un miembro que intentaba cambiar «soy yo». */
+  readonly whoIAm?: boolean;
 }
 
 export interface SyncCounts {

@@ -13,7 +13,8 @@ export type RepositoryErrorCode =
   | 'CURRENCY_CHANGED'
   | 'GROUP_ARCHIVED'
   | 'GROUP_ACCESS_LOST'
-  | 'MEMBER_LINKED';
+  | 'MEMBER_LINKED'
+  | 'NOT_ALLOWED';
 
 export interface ValidationIssue {
   readonly path: string;
@@ -40,6 +41,8 @@ export interface RepositoryErrorDetails {
  * - `GROUP_ARCHIVED`: un grupo archivado es de solo lectura.
  * - `GROUP_ACCESS_LOST`: la cuenta ya no tiene acceso al grupo: es una copia de solo lectura.
  * - `MEMBER_LINKED`: un miembro con cuenta y acceso no se borra; primero se le quita el acceso.
+ * - `NOT_ALLOWED`: esta cuenta no tiene permiso: un movimiento ajeno, el nombre de otra persona o
+ *   cambiar «soy yo» en un grupo compartido.
  */
 export class RepositoryError extends Error {
   constructor(

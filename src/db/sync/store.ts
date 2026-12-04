@@ -124,7 +124,8 @@ export function createSyncStore(db: AppDatabase, bus: ChangeBus, deps: SyncDeps)
         if (result.held) {
           held.push({ id, cursor: heldCursor });
         }
-        if (result.applied > 0) {
+        // Puede haber tablas que repintar sin unidades aplicadas (llegó quién anotó un movimiento).
+        if (result.tables.length > 0) {
           bus.emit({ source: 'sync', tables: result.tables as TableName[], groupIds: [id] });
         }
       };
@@ -164,7 +165,7 @@ export function createSyncStore(db: AppDatabase, bus: ChangeBus, deps: SyncDeps)
         logger.error('No se pudo aplicar la descarga de un grupo', error);
         return { applied: 0, skipped: 0, held: true };
       }
-      if (result.applied > 0) {
+      if (result.tables.length > 0) {
         bus.emit({ source: 'sync', tables: result.tables, groupIds: [changes.id] });
       }
       return { applied: result.applied, skipped: result.skipped, held: result.held };

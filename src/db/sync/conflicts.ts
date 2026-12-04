@@ -37,6 +37,19 @@ export interface ConflictDraft {
 
 export type NewConflict = ConflictDraft;
 
+/**
+ * ¿El cambio de un miembro era de «soy yo»? Lo es si el nombre es el mismo y solo cambiaba la cuenta
+ * vinculada. Se usa para explicar un `not_allowed`.
+ */
+export function isWhoIAmAttempt(
+  attempted: Readonly<Record<string, unknown>>,
+  current: { readonly displayName: string; readonly userId: string | null },
+): boolean {
+  return (
+    attempted.display_name === current.displayName && (attempted.user_id ?? null) !== current.userId
+  );
+}
+
 const dataSchema = z.record(z.string(), z.unknown());
 const reasonSchema = z.enum(REJECT_REASONS);
 const quotaSchema = z.enum(QUOTA_KINDS);

@@ -122,6 +122,8 @@ const expenseRow = z.object({
   category_id: uuid.nullable(),
   occurred_on: day,
   notes: text(1000).nullable(),
+  /** Quién lo anotó (Fase 4c). Ausente con un servidor anterior: no se pisa lo que haya. */
+  created_by: uuid.nullable().optional(),
   deleted_at: instant.nullable(),
   version,
 });
@@ -152,6 +154,7 @@ const transferRow = z.object({
   exchange_rate: rate,
   rate_date: day.nullable(),
   occurred_on: day,
+  created_by: uuid.nullable().optional(),
   deleted_at: instant.nullable(),
   version,
 });
@@ -383,6 +386,7 @@ export function replaceUnitFromServer(
           categoryId: r.category_id,
           occurredOn: r.occurred_on,
           notes: r.notes,
+          ...(r.created_by === undefined ? {} : { createdBy: r.created_by }),
           deletedAt: r.deleted_at,
           updatedAt: now,
           version: sql`${expenses.version} + 1`,
@@ -421,6 +425,7 @@ export function replaceUnitFromServer(
           exchangeRate: r.exchange_rate,
           rateDate: r.rate_date,
           occurredOn: r.occurred_on,
+          ...(r.created_by === undefined ? {} : { createdBy: r.created_by }),
           deletedAt: r.deleted_at,
           updatedAt: now,
           version: sql`${transfers.version} + 1`,
@@ -542,6 +547,7 @@ export function insertUnitFromServer(
           categoryId: r.category_id,
           occurredOn: r.occurred_on,
           notes: r.notes,
+          createdBy: r.created_by ?? null,
         })
         .run();
       reconcilePayers(
@@ -582,11 +588,50 @@ export function insertUnitFromServer(
           exchangeRate: r.exchange_rate,
           rateDate: r.rate_date,
           occurredOn: r.occurred_on,
+          createdBy: r.created_by ?? null,
         })
         .run();
       return;
     }
   }
+}
+
+/**
+ * Quién anotó un movimiento que ya está en el teléfono. No depende de las versiones: el servidor lo
+ * rellenó sin subirlas y no lo cambia nunca, así que se escribe aunque la unidad no haya cambiado y
+ * también si tiene cambios sin subir. Solo toca `created_by`. Devuelve si cambió.
+ */
+export function fillCreator(
+  tx: AppDatabase,
+  entity: SyncEntity,
+  id: string,
+  rows: ParsedRows,
+): boolean {
+  if (entity === 'expense') {
+    const creator = rows.expenses.find((row) => row.id === id)?.created_by;
+    return (
+      creator !== undefined &&
+      tx
+        .update(expenses)
+        .set({ createdBy: creator })
+        .where(and(eq(expenses.id, id), sql`${expenses.createdBy} IS NOT ${creator}`))
+        .returning({ id: expenses.id })
+        .all().length > 0
+    );
+  }
+  if (entity === 'transfer') {
+    const creator = rows.transfers.find((row) => row.id === id)?.created_by;
+    return (
+      creator !== undefined &&
+      tx
+        .update(transfers)
+        .set({ createdBy: creator })
+        .where(and(eq(transfers.id, id), sql`${transfers.createdBy} IS NOT ${creator}`))
+        .returning({ id: transfers.id })
+        .all().length > 0
+    );
+  }
+  return false;
 }
 
 /**

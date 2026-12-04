@@ -154,8 +154,9 @@ src/
   Hoy lista solo la huella de depuración (parece la clave estándar de React Native, pública). Dejar
   solo la de producción (`eas credentials`), volver a desplegar `web/links` y comprobar con
   `adb shell pm get-app-links com.devdani.splitmate` (A1 en `design/fase-4b/revision-seguridad.md`).
-- **Fase 4c: Realtime.** Movido desde la 4b: que los cambios de otro miembro lleguen sin esperar al
-  siguiente ciclo de sincronización.
+- **Fase 4d: Realtime.** Movido desde la 4b (y de la 4c a la 4d el 2026-12-03, cuando la 4c pasó a ser
+  la de permisos): que los cambios de otro miembro lleguen sin esperar al siguiente ciclo de
+  sincronización.
 - **Cambiar las contraseñas de las cuentas de prueba.** `prueba1@splitmate.test` es la cuenta de
   `npm run check:data-api`, y las dos cuentas de la prueba de invitaciones se usaron en la Fase 4. Cambiarlas
   (las da el usuario; no van en el repo).
@@ -243,9 +244,11 @@ src/
 - [x] Fase 2 — Pantallas del MVP: grupos, miembros, gastos, ingresos, transferencias, saldos y actividad (PR #3 integrado en `main`)
 - [x] Fase 3 — Cuentas y nube con Supabase: login obligatorio, esquema en Postgres con RLS, sin sincronizar todavía (PR #4 integrado en `main`; antes de probar la Fase 4 con otra persona, las dos pruebas manuales de "Pendientes técnicos")
 - [x] Fase 4a — Sincronización offline-first (PR #5 integrado en `main`): servidor, motor, pantallas, correcciones tras la prueba en el teléfono y toques repetidos. **COMPLETA**, verificada en el teléfono (S24 Ultra y Poco X3) y con el CI en verde.
-- [x] Fase 4b — Invitaciones y acceso por membresía (PR #6 integrado en `main`): servidor (acceso por membresía, `sync_pull_v2`, cupos, invitaciones, retiro de `sync_pull` v1 en el push n.º 3), cliente, enlaces de entrada y página de respaldo. **COMPLETA**, verificada en dos teléfonos con dos cuentas y con el CI en verde. Quedan pendientes en "Pendientes técnicos": las dos pruebas manuales de la Fase 3, huella de producción, SMTP con dominio y Realtime (Fase 4c). Detalle en `design/fase-4b/`.
+- [x] Fase 4b — Invitaciones y acceso por membresía (PR #6 integrado en `main`): servidor (acceso por membresía, `sync_pull_v2`, cupos, invitaciones, retiro de `sync_pull` v1 en el push n.º 3), cliente, enlaces de entrada y página de respaldo. **COMPLETA**, verificada en dos teléfonos con dos cuentas y con el CI en verde. Quedan pendientes en "Pendientes técnicos": las dos pruebas manuales de la Fase 3, huella de producción, SMTP con dominio y Realtime (Fase 4d). Detalle en `design/fase-4b/`.
 - [x] Mini-fase UX-1 — Ayuda contextual con botón «?» (PR #7 integrado en `main`). **COMPLETA**, verificada en el teléfono y con el CI en verde. Detalle en `design/ux-ayuda/`.
 - [x] Mini-fase UX-2 — Correcciones visuales (PR #8 integrado en `main`): doble toque, color del ícono elegido y paleta de grupos por tema. **COMPLETA**, verificada en el teléfono y con el CI en verde. Detalle en `design/ux-correcciones/`.
+- [ ] Fase 4c — Permisos sobre movimientos, historial y nombres de miembros (rama `fase-4c-permisos`, PR #9): servidor y app hechos (tareas 1 a 14; 860 pruebas pgTAP y 1801 de Jest en verde). Revisión de seguridad final del 2026-12-04 sin hallazgos críticos, altos ni medios; F1 (el creador deshace la moderación del dueño) y F2 (salir y volver a unirse reabre el atajo de renombrar) son bajos de diseño y quedan para decidir. Falta: que el usuario aplique los pushes n.º 1 (si falta) y 1b y corra `check:data-api`, el build de EAS con la prueba en los dos teléfonos, y el push n.º 2 (retiro de `sync_push` v1). Detalle en `design/fase-4c/`.
+- [ ] Fase 4d — Realtime.
 
 ## Exploración de código
 

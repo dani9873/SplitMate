@@ -285,3 +285,106 @@ describe('borradores por revisar en el detalle del grupo', () => {
     expect(ctx.repos.conflicts.get(ID1)).toBeUndefined();
   });
 });
+
+describe('borradores rechazados por falta de permiso (not_allowed)', () => {
+  beforeEach(async () => {
+    mockPush.mockClear();
+    await act(() => changeLanguage('es'));
+    ctx = await createTestRepositories();
+    setup = createTestGroup(ctx);
+  });
+
+  afterEach(async () => {
+    await act(() => changeLanguage('en'));
+  });
+
+  const REASON = 'Solo quien lo anotó o el dueño del grupo pueden cambiarlo.';
+
+  it('un gasto editado ofrece «Descartar» y «Anotar como nuevo», nunca editar el original', async () => {
+    const user = userEvent.setup();
+    const expense = dinner();
+    draft(ID1, {
+      entity: 'expense',
+      entityId: expense.id,
+      reason: 'not_allowed',
+      data: { title: 'Cena según yo' },
+    });
+    await mount();
+    await openSheet(user);
+
+    expect(screen.getByText(REASON)).toBeOnTheScreen();
+    expect(screen.queryByText('Revisar y guardar mi versión')).not.toBeOnTheScreen();
+    expect(screen.getByTestId(`conflict-discard-${ID1}`)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Anotar como nuevo' })).toBeOnTheScreen();
+
+    await user.press(screen.getByTestId(`conflict-add-new-${ID1}`));
+
+    expect(mockPush).toHaveBeenCalledWith(
+      `/groups/${setup.group.id}/entries/new?fromConflict=${ID1}`,
+    );
+    // Solo abre el formulario: no anota nada ni descarta el borrador.
+    expect(ctx.repos.expenses.listByGroup(setup.group.id)).toHaveLength(1);
+    expect(ctx.repos.conflicts.get(ID1)).toBeDefined();
+  });
+
+  it('un borrado no ofrece «Borrar ahora»: explica y se cierra con «Entendido»', async () => {
+    const user = userEvent.setup();
+    const expense = dinner();
+    draft(ID1, {
+      entity: 'expense',
+      entityId: expense.id,
+      reason: 'not_allowed',
+      wasDeletion: true,
+      data: { title: 'Cena', deleted: true },
+    });
+    await mount();
+    await openSheet(user);
+
+    expect(screen.getByText(REASON)).toBeOnTheScreen();
+    expect(screen.getByText('Intentaste eliminarlo. Sigue como estaba.')).toBeOnTheScreen();
+    expect(screen.queryByTestId(`conflict-delete-now-${ID1}`)).not.toBeOnTheScreen();
+    expect(screen.queryByTestId(`conflict-add-new-${ID1}`)).not.toBeOnTheScreen();
+    await user.press(screen.getByTestId(`conflict-understood-${ID1}`));
+
+    expect(ctx.repos.expenses.get(expense.id)).toBeDefined();
+    expect(ctx.repos.conflicts.get(ID1)).toBeUndefined();
+  });
+
+  it('un nombre muestra lo que intentaste y no ofrece «Usar la mía»', async () => {
+    const user = userEvent.setup();
+    const beto = ctx.repos.members.listByGroup(setup.group.id)[1]!;
+    draft(ID1, {
+      entity: 'member',
+      entityId: beto.id,
+      reason: 'not_allowed',
+      data: { display_name: 'Betito', user_id: null },
+    });
+    await mount();
+    await openSheet(user);
+
+    expect(screen.getByText('Solo el dueño puede cambiar ese miembro.')).toBeOnTheScreen();
+    expect(screen.getByTestId('conflict-diff-name-mine')).toHaveTextContent('Betito');
+    expect(screen.getByTestId('conflict-diff-name-current')).toHaveTextContent('Beto');
+    expect(screen.queryByTestId(`conflict-use-mine-${ID1}`)).not.toBeOnTheScreen();
+    expect(screen.getByTestId(`conflict-understood-${ID1}`)).toBeOnTheScreen();
+  });
+
+  it('un cambio de «soy yo» lo dice así y no muestra diferencias de nombre', async () => {
+    const user = userEvent.setup();
+    const me = ctx.repos.members.listByGroup(setup.group.id)[0]!;
+    draft(ID1, {
+      entity: 'member',
+      entityId: me.id,
+      reason: 'not_allowed',
+      data: { display_name: me.displayName, user_id: null },
+    });
+    await mount();
+    await openSheet(user);
+
+    expect(
+      screen.getByText('Solo el dueño puede cambiar quién eres en este grupo.'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('conflict-diff-name-mine')).not.toBeOnTheScreen();
+    expect(screen.queryByText(/nada distinto que mostrar/)).not.toBeOnTheScreen();
+  });
+});

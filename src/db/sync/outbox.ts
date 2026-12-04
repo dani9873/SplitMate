@@ -26,7 +26,7 @@ import {
   serverRoot,
   tablesOf,
 } from './apply';
-import { recordConflict } from './conflicts';
+import { isWhoIAmAttempt, recordConflict } from './conflicts';
 import type { BatchLimits, SyncCounts, SyncDeps, SyncNotice } from './types';
 import { compareUnits, listPendingUnits, lostGroupIds, readUnit } from './units';
 import type { Mutation, PushResult, QuotaKind, RemoteRow, SyncEntity } from './wire';
@@ -403,6 +403,13 @@ function applyRejected(
   };
   recordConflict(tx, draft);
   tx.delete(syncOutbox).where(eq(syncOutbox.id, row.id)).run();
+  const member =
+    reason === 'not_allowed' && row.entity === 'member'
+      ? rows.members.find((m) => m.id === row.entityId)
+      : undefined;
+  const whoIAm =
+    member !== undefined &&
+    isWhoIAmAttempt(latest, { displayName: member.display_name, userId: member.user_id });
 
   return {
     tables: [...tablesOf(row.entity), 'sync_conflicts'],
@@ -417,6 +424,7 @@ function applyRejected(
       serverDeleted: draft.serverDeleted,
       wasNew,
       wasDeletion: draft.wasDeletion,
+      ...(whoIAm ? { whoIAm } : {}),
     },
   };
 }

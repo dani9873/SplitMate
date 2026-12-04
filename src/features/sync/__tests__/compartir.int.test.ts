@@ -124,12 +124,15 @@ describe('B se une por un enlace y descarga el grupo completo', () => {
   });
 
   it('A y B editan y los dos dispositivos convergen con el servidor', async () => {
-    const { a, b, group, memberIds, expenses, invite, join } = await world();
+    const { a, b, group, memberIds, invite, join } = await world();
     const { token } = await invite();
     await join(b, token, memberIds[1] as string);
     await b.sync();
+    // Desde la Fase 4c, cada quien edita lo que anotó (o la dueña): B edita un gasto suyo.
+    const mine = addDinner(b, group.id, memberIds, { title: 'Almuerzo de B' });
+    await b.sync();
 
-    editDinner(b, expenses[0]!.id, group.id, memberIds, 'Cena de B');
+    editDinner(b, mine.id, group.id, memberIds, 'Cena de B');
     addDinner(a, group.id, memberIds, { title: 'Taxi de A', amount: 1200 });
     addDinner(b, group.id, memberIds, { title: 'Café de B', amount: 800 });
     for (let round = 0; round < 3; round += 1) {
@@ -142,6 +145,7 @@ describe('B se une por un enlace y descarga el grupo completo', () => {
     expect(await b.snapshot()).toEqual(server_);
     expect(server_.expenses.map((e) => e.title).sort()).toEqual([
       'Café de B',
+      'Cena 0',
       'Cena de B',
       'Taxi de A',
     ]);
@@ -161,14 +165,17 @@ describe('B se une por un enlace y descarga el grupo completo', () => {
 
 describe('A quita el acceso a B', () => {
   it('con cambios de B sin subir: el grupo queda de solo lectura, no se pierde nada y se cuenta aparte', async () => {
-    const { a, b, group, memberIds, expenses, invite, join } = await world();
+    const { a, b, group, memberIds, invite, join } = await world();
     const { token } = await invite();
     await join(b, token, memberIds[1] as string);
+    await b.sync();
+    // Un gasto de B (Fase 4c: B solo edita lo que anotó).
+    const mine = addDinner(b, group.id, memberIds, { title: 'Cena de B' });
     await b.sync();
     const before = await b.snapshot();
 
     // B edita sin conexión; A le quita el acceso.
-    editDinner(b, expenses[0]!.id, group.id, memberIds, 'Cena editada sin red');
+    editDinner(b, mine.id, group.id, memberIds, 'Cena editada sin red');
     await a.rpc('remove_access', { p_group_id: group.id, p_user_id: b.userId });
 
     const result = await b.sync();
@@ -180,15 +187,13 @@ describe('A quita el acceso a B', () => {
     // Nada se perdió: el grupo sigue en el teléfono, con el cambio sin subir.
     expect(b.groupIds()).toEqual([group.id]);
     const after = await b.snapshot();
-    expect(after.expenses.map((e) => e.title)).toEqual(['Cena editada sin red']);
+    expect(after.expenses.map((e) => e.title).sort()).toEqual(['Cena 0', 'Cena editada sin red']);
     expect(after.members).toEqual(before.members);
     // Lo pendiente no se sube y se cuenta aparte.
     expect(b.store.counts()).toEqual({ pending: 0, failed: 0, conflicts: 0, lost: 1 });
     expect(
-      await one<{ title: string }>(`select title from public.expenses where id = $1`, [
-        expenses[0]!.id,
-      ]),
-    ).toEqual({ title: 'Cena 0' });
+      await one<{ title: string }>(`select title from public.expenses where id = $1`, [mine.id]),
+    ).toEqual({ title: 'Cena de B' });
     // Y los ciclos siguientes no lo vuelven a intentar ni inventan cursores.
     await b.sync();
     expect(b.store.pullCursors()).toEqual({});
@@ -196,11 +201,14 @@ describe('A quita el acceso a B', () => {
   });
 
   it('B vuelve con otra invitación: se limpia el aviso y su cambio se envía', async () => {
-    const { a, b, group, memberIds, expenses, invite, join } = await world();
+    const { a, b, group, memberIds, invite, join } = await world();
     const first = await invite();
     await join(b, first.token, memberIds[1] as string);
     await b.sync();
-    editDinner(b, expenses[0]!.id, group.id, memberIds, 'Cena editada sin red');
+    // Un gasto de B (Fase 4c: B solo edita lo que anotó).
+    const mine = addDinner(b, group.id, memberIds, { title: 'Cena de B' });
+    await b.sync();
+    editDinner(b, mine.id, group.id, memberIds, 'Cena editada sin red');
     await a.rpc('remove_access', { p_group_id: group.id, p_user_id: b.userId });
     await b.sync();
     expect(b.store.counts().lost).toBe(1);
@@ -215,23 +223,25 @@ describe('A quita el acceso a B', () => {
     expect(rowsOf(b, 'SELECT access_lost_at FROM groups')).toEqual([{ access_lost_at: null }]);
     expect(b.store.counts()).toEqual({ pending: 0, failed: 0, conflicts: 0, lost: 0 });
     expect(
-      await one<{ title: string }>(`select title from public.expenses where id = $1`, [
-        expenses[0]!.id,
-      ]),
+      await one<{ title: string }>(`select title from public.expenses where id = $1`, [mine.id]),
     ).toEqual({ title: 'Cena editada sin red' });
     await a.sync();
     expect(await a.snapshot()).toEqual(await b.snapshot());
   });
 
   it('si A cambió lo mismo mientras B no tenía acceso, el cambio de B queda como borrador', async () => {
-    const { a, b, group, memberIds, expenses, invite, join } = await world();
+    const { a, b, group, memberIds, invite, join } = await world();
     const first = await invite();
     await join(b, first.token, memberIds[1] as string);
     await b.sync();
-    editDinner(b, expenses[0]!.id, group.id, memberIds, 'Versión de B');
+    // Un gasto de B, que A (dueña) también puede editar.
+    const mine = addDinner(b, group.id, memberIds, { title: 'Cena de B' });
+    await b.sync();
+    await a.sync();
+    editDinner(b, mine.id, group.id, memberIds, 'Versión de B');
     await a.rpc('remove_access', { p_group_id: group.id, p_user_id: b.userId });
     await b.sync();
-    editDinner(a, expenses[0]!.id, group.id, memberIds, 'Versión de A');
+    editDinner(a, mine.id, group.id, memberIds, 'Versión de A');
     await a.sync();
 
     const second = await invite();
@@ -241,7 +251,9 @@ describe('A quita el acceso a B', () => {
 
     expect(b.store.counts()).toMatchObject({ pending: 0, lost: 0, conflicts: 1 });
     expect(b.store.listConflicts()).toMatchObject([{ entity: 'expense', reason: 'conflict' }]);
-    expect(rowsOf(b, 'SELECT title FROM expenses')).toEqual([{ title: 'Versión de A' }]);
+    expect(rowsOf(b, `SELECT title FROM expenses WHERE id = '${mine.id}'`)).toEqual([
+      { title: 'Versión de A' },
+    ]);
   });
 
   it('B sale del grupo desde otro teléfono: este recibe lost y queda de solo lectura', async () => {

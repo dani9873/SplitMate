@@ -1,4 +1,5 @@
 import type { ConflictDraft, Repositories, UpdateGroupInput } from '@/db/repositories';
+import { isWhoIAmAttempt } from '@/db/sync/conflicts';
 
 /**
  * Qué se le ofrece al usuario por cada borrador por revisar y qué hace cada elección. Sin React:
@@ -24,20 +25,27 @@ export type ConflictKind =
   /** Un borrado que no se aplicó. */
   | 'deletion'
   /** Un grupo, miembro o categoría: se comparan los campos. */
-  | 'fields';
+  | 'fields'
+  /**
+   * Sin permiso (`not_allowed`): nada que volver a intentar sobre el original. Un movimiento editado
+   * se puede anotar como uno nuevo.
+   */
+  | 'blocked';
 
 export interface ConflictItem {
   readonly draft: ConflictDraft;
   readonly kind: ConflictKind;
   /** Título del movimiento, nombre del grupo o del miembro. Puede estar vacío. */
   readonly label: string;
-  /** Formulario con la versión del usuario (solo `movement`). */
+  /** Formulario con la versión del usuario (`movement`, o un movimiento `blocked`: uno nuevo). */
   readonly route: string | null;
   /** Lo que sigue existiendo y se puede borrar (solo `deletion`). */
   readonly canDeleteNow: boolean;
   /** Los campos que difieren y se pueden aplicar sobre la versión actual (solo `fields`). */
   readonly canUseMine: boolean;
   readonly diffs: readonly FieldDiff[];
+  /** La clave de `sync.review.reason.*` que cuenta por qué quedó. */
+  readonly why: ReturnType<typeof reasonKey>;
 }
 
 const APPLICABLE: ReadonlySet<DiffField> = new Set(['name', 'emoji', 'color']);
@@ -128,10 +136,30 @@ function labelOf(repos: Repositories, draft: ConflictDraft): string {
 }
 
 export function readConflictItem(repos: Repositories, draft: ConflictDraft): ConflictItem {
+  const member = draft.entity === 'member' ? currentMember(repos, draft) : undefined;
+  return { ...readChoices(repos, draft), why: reasonKey(draft, member) };
+}
+
+function readChoices(repos: Repositories, draft: ConflictDraft): Omit<ConflictItem, 'why'> {
   const label = labelOf(repos, draft);
   const movement = draft.entity === 'expense' || draft.entity === 'transfer';
   const present = exists(repos, draft);
 
+  if (draft.reason === 'not_allowed') {
+    return {
+      draft,
+      kind: 'blocked',
+      label,
+      // El formulario de un movimiento nuevo se precarga con el borrador y no guarda solo.
+      route:
+        movement && !draft.wasDeletion
+          ? `/groups/${draft.groupId}/entries/new?fromConflict=${draft.id}`
+          : null,
+      canDeleteNow: false,
+      canUseMine: false,
+      diffs: draft.wasDeletion ? [] : fieldDiffs(repos, draft),
+    };
+  }
   if (draft.wasDeletion) {
     return {
       draft,
@@ -256,7 +284,12 @@ export function deleteNow(repos: Repositories, item: ConflictItem): void {
 /** La clave de `sync.review.reason.*` que cuenta por qué quedó el borrador. */
 export function reasonKey(
   draft: ConflictDraft,
+  /** El miembro como está ahora, para distinguir un cambio de «soy yo». */
+  member?: { readonly displayName: string; readonly userId: string | null },
 ):
+  | 'notAllowedMovement'
+  | 'notAllowedMember'
+  | 'notAllowedWhoIAm'
   | 'conflict'
   | 'serverDeleted'
   | 'deletionRejected'
@@ -267,6 +300,12 @@ export function reasonKey(
   | 'quotaMembers'
   | 'quotaCategories'
   | 'quotaMovements' {
+  if (draft.reason === 'not_allowed') {
+    if (draft.entity !== 'member') {
+      return 'notAllowedMovement';
+    }
+    return member && isWhoIAmAttempt(draft.data, member) ? 'notAllowedWhoIAm' : 'notAllowedMember';
+  }
   if (draft.reason === 'member_linked') {
     return 'memberLinked';
   }

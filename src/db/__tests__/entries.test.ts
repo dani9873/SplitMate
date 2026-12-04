@@ -260,3 +260,39 @@ describe('transferencias: leer, editar, borrar y restaurar', () => {
     ).toThrow(code('GROUP_ARCHIVED'));
   });
 });
+
+describe('quién anotó cada movimiento (Fase 4c)', () => {
+  it('un gasto y una transferencia nuevos guardan el usuario de este teléfono', async () => {
+    const ctx = await createTestRepositories();
+    const { group, ids } = createTestGroup(ctx);
+    const me = ctx.repos.profile.get()!.id;
+
+    const expense = ctx.repos.expenses.add(dinner(group.id, ids));
+    const transfer = ctx.repos.transfers.add({
+      groupId: group.id,
+      fromMemberId: ids[1] as string,
+      toMemberId: ids[0] as string,
+      amount: 500,
+      currency: 'USD',
+      occurredOn: '2026-10-09',
+    });
+
+    expect(ctx.repos.expenses.get(expense.id)?.createdBy).toBe(me);
+    expect(ctx.repos.transfers.get(transfer.id)?.createdBy).toBe(me);
+  });
+
+  it('editar no cambia quién lo anotó', async () => {
+    const ctx = await createTestRepositories();
+    const { group, ids } = createTestGroup(ctx);
+    const expense = ctx.repos.expenses.add(dinner(group.id, ids));
+    ctx.sqlite.run(`UPDATE expenses SET created_by = 'otra' WHERE id = '${expense.id}'`);
+    // La dueña modera lo que anotó otra persona.
+    const edited = ctx.repos.expenses.update(
+      expense.id,
+      1,
+      dinner(group.id, ids, { title: 'Cena y postre' }),
+    );
+
+    expect(edited.createdBy).toBe('otra');
+  });
+});

@@ -41,6 +41,13 @@ const failureOf = async (run: () => Promise<unknown>) => {
 };
 
 describe('createSyncRemote.push', () => {
+  it('acepta el rechazo por falta de permiso, con la unidad del servidor', async () => {
+    const rejected = { id: A, status: 'rejected', reason: 'not_allowed', current: [] };
+    const remote = createSyncRemote(fakeRpc(() => [rejected]).rpc);
+
+    expect(await remote.push([mutation(A)])).toEqual([rejected]);
+  });
+
   it('manda los envíos como p_mutations y devuelve los resultados en el orden enviado', async () => {
     const { rpc, calls } = fakeRpc(() => [applied(B), applied(A)]);
     const remote = createSyncRemote(rpc);
@@ -48,7 +55,7 @@ describe('createSyncRemote.push', () => {
     const results = await remote.push([mutation(A), mutation(B)]);
 
     expect(calls).toEqual([
-      { name: 'sync_push', args: { p_mutations: [mutation(A), mutation(B)] } },
+      { name: 'sync_push_v2', args: { p_mutations: [mutation(A), mutation(B)] } },
     ]);
     expect(results.map((result) => result.id)).toEqual([A, B]);
   });

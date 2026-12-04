@@ -43,6 +43,13 @@
       "when": 1792311851319,
       "tag": "0005_acceso_e_invitaciones",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796361113602,
+      "tag": "0006_permisos_e_historial",
+      "breakpoints": true
     }
   ]
 }

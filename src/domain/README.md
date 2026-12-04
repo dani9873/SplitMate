@@ -132,3 +132,11 @@ con Hermes, con la mediana de tres ejecuciones:
 
 El objetivo era no pasar de unos 200 ms. Con 16 queda margen para teléfonos tres veces más
 lentos; con 18 ya se supera en el emulador. Por encima del límite se usa el voraz.
+
+## Permisos
+
+`permissions.ts` dice qué puede cambiar la cuenta local en un grupo: editar, eliminar o restaurar un
+movimiento (quien lo anotó o el dueño), renombrar un miembro (el dueño o la cuenta vinculada) y
+cambiar «soy yo» (quien no es dueño de un grupo compartido elige una sola vez). Sirven para ocultar
+acciones y no guardar cambios que el servidor rechazaría. La barrera real está en el servidor
+(`design/fase-4c/diseno.md`).

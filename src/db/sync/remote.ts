@@ -8,8 +8,11 @@ import {
 } from './wire';
 
 export type RpcName =
+  // La v1 sigue en el servidor hasta que los dos teléfonos tengan el build de la 4c.
   | 'sync_push'
+  | 'sync_push_v2'
   | 'sync_pull_v2'
+  | 'group_history'
   | 'create_invitation'
   | 'preview_invitation'
   | 'accept_invitation'
@@ -79,7 +82,7 @@ export function createSyncRemote(rpc: RpcCall): SyncRemote {
         return [];
       }
       const parsed = pushResponseSchema.safeParse(
-        await call('sync_push', { p_mutations: mutations }),
+        await call('sync_push_v2', { p_mutations: mutations }),
       );
       if (!parsed.success) {
         throw protocolError();

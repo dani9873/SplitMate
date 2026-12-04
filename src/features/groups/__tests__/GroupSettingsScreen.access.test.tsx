@@ -266,3 +266,46 @@ describe('ajustes de un grupo sin acceso', () => {
     expect(screen.getAllByText('Carla').length).toBeGreaterThan(0);
   });
 });
+
+describe('ajustes del grupo: nombres y «soy yo» con permisos', () => {
+  const rename = (name: string) => screen.queryByRole('button', { name: `Renombrar a ${name}` });
+
+  it('quien no es dueño solo puede renombrar su propio miembro', async () => {
+    await setup({ role: 'member' });
+    await screen.findByText('Ana (tú)');
+
+    expect(rename('Ana')).toBeOnTheScreen();
+    expect(rename('Beto')).toBeNull();
+    expect(rename('Carla')).toBeNull();
+  });
+
+  it('el dueño renombra a cualquiera', async () => {
+    await setup();
+    await screen.findByText('Ana (tú)');
+
+    expect(rename('Ana')).toBeOnTheScreen();
+    expect(rename('Beto')).toBeOnTheScreen();
+    expect(rename('Carla')).toBeOnTheScreen();
+  });
+
+  it('quien ya eligió y no es dueño no ve la lista de «Quién eres», sino cómo cambiarlo', async () => {
+    const user = userEvent.setup();
+    await setup({ role: 'member' });
+
+    expect(
+      await screen.findByText(
+        'Elegiste a Ana al unirte. Para cambiarlo, sal del grupo y vuelve a unirte con un enlace nuevo.',
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole('radio', { name: 'Carla' })).toBeNull();
+    await user.press(screen.getByTestId('help-whoAmILocked'));
+    expect(screen.getByRole('header', { name: 'Tu nombre en este grupo' })).toBeOnTheScreen();
+  });
+
+  it('el dueño sigue eligiendo quién es', async () => {
+    await setup();
+
+    expect(await screen.findByRole('radio', { name: 'Carla' })).toBeOnTheScreen();
+    expect(screen.queryByTestId('help-whoAmILocked')).toBeNull();
+  });
+});

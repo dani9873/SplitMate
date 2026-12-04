@@ -1,6 +1,6 @@
 import { money } from '@/domain';
 
-import { decimalSeparator, formatDay, formatMoney } from '../format';
+import { decimalSeparator, formatDay, formatMoney, formatTime } from '../format';
 
 const normalize = (text: string) => text.replace(/\s/g, ' ');
 
@@ -51,5 +51,13 @@ describe('formatDay', () => {
     expect(formatDay('2026-10-09', 'en-US', 'weekday')).toBe('Friday, October 9');
     expect(formatDay('2026-10-09', 'en-US', 'medium')).toBe('Oct 9, 2026');
     expect(formatDay('2026-10-09', 'es', 'long')).toBe('viernes, 9 de octubre de 2026');
+  });
+});
+
+describe('formatTime', () => {
+  it('muestra solo la hora, en la zona del teléfono', () => {
+    const at = new Date(2026, 9, 10, 15, 5).getTime();
+
+    expect(normalize(formatTime(at, 'en-US'))).toBe('3:05 PM');
   });
 });

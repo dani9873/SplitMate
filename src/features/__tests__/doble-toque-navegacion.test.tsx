@@ -46,6 +46,7 @@ const routes = () => ({
   '(app)/groups/[groupId]/index': route('(app)/groups/[groupId]/index'),
   '(app)/groups/[groupId]/settings': route('(app)/groups/[groupId]/settings'),
   '(app)/groups/[groupId]/invite': route('(app)/groups/[groupId]/invite'),
+  '(app)/groups/[groupId]/history': route('(app)/groups/[groupId]/history'),
   '(app)/groups/[groupId]/entries/new': route('(app)/groups/[groupId]/entries/new'),
 });
 
@@ -115,6 +116,15 @@ describe('doble toque lento sobre un botón que navega', () => {
     await tapAndTapLate('group-settings');
 
     await expectSingleScreen('group-settings-screen', 'group-detail-screen');
+  });
+
+  it('el historial de un grupo se abre una sola vez', async () => {
+    const { group } = createTestGroup(ctx);
+    await renderRouter(routes(), { initialUrl: `/groups/${group.id}` });
+
+    await tapAndTapLate('group-history');
+
+    await expectSingleScreen('history-screen', 'group-detail-screen');
   });
 
   it('"Invitar" abre una sola pantalla', async () => {

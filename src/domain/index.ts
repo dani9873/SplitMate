@@ -30,5 +30,11 @@ export {
   zero,
   type Money,
 } from './money';
+export {
+  canChangeWhoIAm,
+  canEditMovement,
+  canRenameMember,
+  type PermissionContext,
+} from './permissions';
 export { EXACT_SETTLEMENT_LIMIT, settle, type Transfer } from './settlement';
 export { splitAmount, validatePayers, type SplitInput, type SplitMethod } from './split';

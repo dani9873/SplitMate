@@ -39,6 +39,16 @@ function migrationsUpTo(count: number): string {
   return folder;
 }
 
+/** Hasta la 0005 y no más: las migraciones siguientes tienen sus propias pruebas. */
+function migrateTo0005(db: Parameters<typeof migrate>[0]) {
+  const folder = migrationsUpTo(6);
+  try {
+    migrate(db, { migrationsFolder: folder });
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
 const rows = (sqlite: Database, sql: string) => sqlite.exec(sql)[0]?.values ?? [];
 const counts = (sqlite: Database) =>
   Object.fromEntries(
@@ -116,7 +126,7 @@ async function migrateOldBase() {
   const dump = (table: string) =>
     rows(sqlite, `SELECT ${(oldColumns[table] ?? []).join(', ')} FROM ${table} ORDER BY 1`);
   const snapshot = Object.fromEntries(DATA_TABLES.map((table) => [table, dump(table)]));
-  migrate(db, { migrationsFolder: MIGRATIONS });
+  migrateTo0005(db);
   return { sqlite, before, snapshot, dump };
 }
 
@@ -174,7 +184,7 @@ describe('migración 0005 sobre una base de la Fase 4a con datos', () => {
        VALUES ('c1', 'expense', 'e1', 'g1', 'conflict', '{"title":"Cena"}', ?)`,
       [NOW],
     );
-    migrate(db, { migrationsFolder: MIGRATIONS });
+    migrateTo0005(db);
     expect(rows(sqlite, `SELECT id, reason, quota, data FROM sync_conflicts`)).toEqual([
       ['c1', 'conflict', null, '{"title":"Cena"}'],
     ]);

@@ -21,6 +21,12 @@ const QUOTA_NOTICE = {
 
 /** La clave de `sync.notice.*` que cuenta qué pasó con un cambio, según la razón del rechazo. */
 function noticeKey(notice: SyncNotice) {
+  if (notice.reason === 'not_allowed') {
+    if (notice.entity === 'member') {
+      return notice.whoIAm ? 'notAllowedWhoIAm' : 'notAllowedMember';
+    }
+    return 'notAllowedMovement';
+  }
   if (notice.reason === 'member_linked') {
     return 'memberLinked';
   }

@@ -158,6 +158,36 @@ describe('formulario de movimiento abierto desde un borrador de conflicto', () =
     expect(ctx.repos.conflicts.get(DRAFT_ID)).toBeUndefined();
   });
 
+  it('«Anotar como nuevo» tras un not_allowed precarga y no guarda hasta confirmar', async () => {
+    const user = userEvent.setup();
+    const expense = dinner();
+    draftFor(expense.id, myExpense(group.group.id, group.ids), { reason: 'not_allowed' });
+
+    await open(`/groups/${group.group.id}/entries/new?fromConflict=${DRAFT_ID}`);
+    const title = await screen.findByTestId('entry-title');
+    expect(title.props.value).toBe('Cena de mi parte');
+    // Abrirlo no anota nada ni quita el borrador.
+    expect(ctx.repos.expenses.listByGroup(group.group.id)).toHaveLength(1);
+    expect(ctx.repos.conflicts.get(DRAFT_ID)).toBeDefined();
+
+    await user.press(screen.getByTestId('save-entry'));
+    await screen.findByTestId('group-detail-screen');
+
+    const all = ctx.repos.expenses.listByGroup(group.group.id);
+    expect(all.map((e) => [e.title, e.amount]).sort((a, b) => Number(a[1]) - Number(b[1]))).toEqual(
+      [
+        ['Cena', 3000],
+        ['Cena de mi parte', 4000],
+      ],
+    );
+    // El original no cambió.
+    expect(ctx.repos.expenses.get(expense.id)).toMatchObject({
+      title: 'Cena',
+      version: expense.version,
+    });
+    expect(ctx.repos.conflicts.get(DRAFT_ID)).toBeUndefined();
+  });
+
   it('un alta abandonada no deja un borrador de formulario aparte', async () => {
     draftFor('01990000-0000-7000-8000-0000000000e9', myExpense(group.group.id, group.ids), {
       wasNew: true,

@@ -2,6 +2,7 @@ import {
   Archive,
   ArchiveRestore,
   Compass,
+  History,
   Plus,
   ReceiptText,
   Settings,
@@ -182,6 +183,12 @@ function GroupContent({ data }: { data: DetailData }) {
                 onPress={() => router.push(`/groups/${group.id}/invite`)}
               />
             )}
+            <IconButton
+              testID="group-history"
+              icon={History}
+              label={t('history.open')}
+              onPress={() => router.push(`/groups/${group.id}/history`)}
+            />
             <IconButton
               testID="group-settings"
               icon={Settings}
