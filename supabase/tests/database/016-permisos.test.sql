@@ -2,7 +2,7 @@
 -- pone el servidor, el relleno sale de change_log y solo el creador o el dueño cambian un
 -- movimiento. En el mundo de prueba, Ana es dueña de viaje y Beto es miembro con cuenta.
 begin;
-select plan(58);
+select plan(61);
 
 select tests.crear_mundo();
 
@@ -339,6 +339,25 @@ select lives_ok(
   $$ update public.transfers set occurred_on = '2026-10-13' where id = tests.id('transf_viaje') $$,
   'y a la dueña editar uno sin creador');
 reset role;
+
+-- 5. Identidad -------------------------------------------------------------------------------
+-- La identidad es el sub del JWT que verifica PostgREST (una firma alterada no llega a Postgres:
+-- check:data-api). Aquí: un sub que no es de ninguna cuenta del grupo no edita nada, y sin sub no hay
+-- sesión.
+select set_config('request.jwt.claims',
+  jsonb_build_object('sub', '00000000-0000-4000-a000-0000000000ff', 'role', 'authenticated')::text, true);
+set local role authenticated;
+select is(tests.push2('expense', tests.ver(tests.u(200)),
+  tests.d_gasto(tests.u(200), '{"title": "Suplantado"}')) ->> 'reason',
+  'not_found', 'una cuenta ajena al grupo no edita un gasto (ni sabe que existe)');
+reset role;
+select set_config('request.jwt.claims', jsonb_build_object('role', 'authenticated')::text, true);
+set local role authenticated;
+select throws_ok($$ select public.sync_push_v2('[]'::jsonb) $$, '42501', null,
+  'sin sub en el JWT no hay sesión');
+reset role;
+select is((select title from public.expenses where id = tests.u(200)), 'Taxi (corregido)',
+  'el gasto de B sigue igual');
 
 -- Ex miembro: sin acceso, ni siquiera lo suyo. Al volver con un enlace, recupera el permiso.
 select tests.autenticar_como(tests.id('ana'));

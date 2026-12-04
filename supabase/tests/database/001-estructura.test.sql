@@ -2,7 +2,7 @@
 -- y funciones de apoyo cerradas. Si una migración futura agrega una tabla o una función, estas
 -- pruebas la revisan.
 begin;
-select plan(20);
+select plan(26);
 
 -- Tablas -----------------------------------------------------------------------------------
 
@@ -252,6 +252,14 @@ select is_empty(
   $$,
   'Toda tabla de public tiene políticas'
 );
+
+-- Fase 4c: el creador lo pone el servidor y la regla de permisos se repite en la tabla.
+select has_trigger('public', 'expenses', 'expenses_creator', 'expenses: el servidor pone el creador');
+select has_trigger('public', 'transfers', 'transfers_creator', 'transfers: el servidor pone el creador');
+select has_trigger('public', 'expenses', 'expenses_edit_permission', 'expenses: segunda barrera de permisos');
+select has_trigger('public', 'transfers', 'transfers_edit_permission', 'transfers: segunda barrera de permisos');
+select has_trigger('public', 'expense_payers', 'expense_payers_edit_permission', 'expense_payers: segunda barrera de permisos');
+select has_trigger('public', 'expense_splits', 'expense_splits_edit_permission', 'expense_splits: segunda barrera de permisos');
 
 select * from finish();
 rollback;

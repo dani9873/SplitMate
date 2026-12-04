@@ -247,7 +247,7 @@ src/
 - [x] Fase 4b — Invitaciones y acceso por membresía (PR #6 integrado en `main`): servidor (acceso por membresía, `sync_pull_v2`, cupos, invitaciones, retiro de `sync_pull` v1 en el push n.º 3), cliente, enlaces de entrada y página de respaldo. **COMPLETA**, verificada en dos teléfonos con dos cuentas y con el CI en verde. Quedan pendientes en "Pendientes técnicos": las dos pruebas manuales de la Fase 3, huella de producción, SMTP con dominio y Realtime (Fase 4d). Detalle en `design/fase-4b/`.
 - [x] Mini-fase UX-1 — Ayuda contextual con botón «?» (PR #7 integrado en `main`). **COMPLETA**, verificada en el teléfono y con el CI en verde. Detalle en `design/ux-ayuda/`.
 - [x] Mini-fase UX-2 — Correcciones visuales (PR #8 integrado en `main`): doble toque, color del ícono elegido y paleta de grupos por tema. **COMPLETA**, verificada en el teléfono y con el CI en verde. Detalle en `design/ux-correcciones/`.
-- [ ] Fase 4c — Permisos sobre movimientos, historial y nombres de miembros (rama `fase-4c-permisos`): diseño, plan y revisión de seguridad del diseño escritos; falta la aprobación del usuario para implementar (`design/fase-4c/`).
+- [ ] Fase 4c — Permisos sobre movimientos, historial y nombres de miembros (rama `fase-4c-permisos`): servidor listo (tareas 1 a 7, 842 pruebas pgTAP en verde, dry-run del push n.º 1 sin sorpresas); falta que el usuario aplique el push n.º 1 y la app (tareas 8 a 15). Detalle en `design/fase-4c/`.
 - [ ] Fase 4d — Realtime.
 
 ## Exploración de código

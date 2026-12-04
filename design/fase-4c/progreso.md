@@ -10,7 +10,7 @@ Rama `fase-4c-permisos`. Diseño en `diseno.md` y tareas en `plan.md`.
 - [x] Tarea 4: nombres de miembros y «soy yo»
 - [x] Tarea 5: `group_history`
 - [x] Tarea 6: supresión del nombre (operador)
-- [ ] Tarea 7: privilegios, revisión y push n.º 1 🔒
+- [x] Tarea 7: privilegios, revisión y dry-run del push n.º 1 (el `db push` lo aplica el usuario) 🔒
 - [ ] Tarea 8: reglas de permiso en el dominio
 - [ ] Tarea 9: contrato de red
 - [ ] Tarea 10: base local (migración 0006)
@@ -40,4 +40,14 @@ Rama `fase-4c-permisos`. Diseño en `diseno.md` y tareas en `plan.md`.
   trae `changes` (no hay anterior con qué comparar). Las entradas `access` llevan en `label` el
   miembro de la cuenta afectada y su rol.
 
-**Siguiente paso:** tarea 7 (privilegios, casos de ataque, revisión y dry-run del push n.º 1).
+## Dry-run del push n.º 1 (2026-12-03)
+
+`npx supabase@2.120.0 db push --dry-run`: solo `20261204090000_permisos.sql` por aplicar. El dry-run no
+ejecuta SQL; el conteo salió de una consulta de solo lectura (`db query --linked`, un `SELECT`) con
+la misma regla del relleno: 9 gastos y 5 transferencias, los 14 con entrada `create` en
+`change_log`; **0 quedan sin creador** y ninguno es de una cuenta borrada. El aviso de la migración
+debería decir «14 movimientos con creador desde el historial; 0 quedan sin creador».
+
+**Siguiente paso:** el usuario aplica `npx supabase@2.120.0 db push`; después,
+`npm run check:data-api` (con la contraseña de `prueba1` en su variable de entorno) y la decisión
+sobre B1 (`revision-seguridad.md`). Luego, tareas 8 en adelante (la app).

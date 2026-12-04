@@ -2,7 +2,7 @@
 -- más puede abrir, con todas sus filas y su historial; los compartidos quedan, con el miembro de la
 -- cuenta sin vincular. Corre como postgres, igual que la cascada de auth.admin.deleteUser.
 begin;
-select plan(20);
+select plan(22);
 
 select tests.crear_mundo();
 
@@ -50,9 +50,21 @@ select ok(
   'Antes: oficina tiene miembros, categorías y gastos'
 );
 
+-- Fase 4c: la Cena de viaje (grupo compartido con Beto) la anotó Ana.
+create temp table cena_antes as
+  select created_by, version, change_seq from public.expenses where id = tests.id('gasto_viaje');
+
 select lives_ok(
   $$ delete from auth.users where id = tests.id('ana') $$,
   'Se borra la cuenta de Ana'
+);
+
+select is((select created_by from public.expenses where id = tests.id('gasto_viaje')),
+  tests.id('ana'), 'Sus movimientos en un grupo compartido conservan su creador (un uuid huérfano)');
+select ok(
+  (select (e.version, e.change_seq) = (a.version, a.change_seq)
+   from public.expenses e, cena_antes a where e.id = tests.id('gasto_viaje')),
+  'Sin cambiar su versión ni su change_seq: los teléfonos de los demás no reciben nada'
 );
 
 -- Lo que nadie más puede abrir se borra ---------------------------------------------------------
