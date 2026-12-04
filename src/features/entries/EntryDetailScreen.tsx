@@ -1,4 +1,4 @@
-import { FileQuestion, Pencil, Trash2 } from 'lucide-react-native';
+import { ArchiveRestore, FileQuestion, Pencil, Trash2 } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
@@ -8,12 +8,14 @@ import {
   effectiveCreator,
   type ActivityItem,
   type ActivityShare,
+  type FoundActivity,
   type Repositories,
 } from '@/db/repositories';
 import { useLiveQuery } from '@/db/use-live-query';
 import { canEditMovement } from '@/domain';
 import { useFormatters } from '@/i18n';
 import {
+  Banner,
   Button,
   Card,
   cn,
@@ -41,21 +43,23 @@ interface DetailData {
   readonly creator: { readonly mine: boolean; readonly name: string | null };
   /** Esta cuenta puede editarlo y eliminarlo. */
   readonly canEdit: boolean;
+  /** Eliminado: se llega desde el historial y es de solo lectura, salvo restaurar. */
+  readonly deleted: boolean;
 }
 
 /** Quién anotó el movimiento y si esta cuenta lo puede cambiar. */
 function readOwnership(
   repos: Repositories,
-  item: ActivityItem,
+  found: FoundActivity,
 ): Pick<DetailData, 'creator' | 'canEdit'> {
-  const row = item.kind === 'transfer' ? repos.transfers.get(item.id) : repos.expenses.get(item.id);
-  const context = repos.access.permissions(item.groupId);
-  const creatorId = row ? effectiveCreator(row, context.localUserId) : null;
+  const { groupId } = found.ownership;
+  const context = repos.access.permissions(groupId);
+  const creatorId = effectiveCreator(found.ownership, context.localUserId);
   const mine = creatorId !== null && creatorId === context.localUserId;
   const member =
     creatorId === null
       ? undefined
-      : repos.members.listByGroup(item.groupId).find((m) => m.userId === creatorId);
+      : repos.members.listByGroup(groupId).find((m) => m.userId === creatorId);
   return {
     creator: { mine, name: member?.displayName ?? null },
     canEdit: canEditMovement(context, creatorId),
@@ -64,10 +68,11 @@ function readOwnership(
 
 function readDetail(repos: Repositories, groupId: string, entryId: string): DetailData | null {
   const group = repos.groups.get(groupId);
-  const item = repos.activity.list({ groupId }).find((entry) => entry.id === entryId);
-  if (!group || !item) {
+  const found = repos.activity.find(groupId, entryId);
+  if (!group || !found) {
     return null;
   }
+  const { item } = found;
   const category =
     item.kind === 'transfer' || !item.categoryId
       ? null
@@ -77,7 +82,8 @@ function readDetail(repos: Repositories, groupId: string, entryId: string): Deta
     item,
     archived: group.archivedAt !== null || group.accessLostAt !== null,
     category,
-    ...readOwnership(repos, item),
+    deleted: found.deleted,
+    ...readOwnership(repos, found),
   };
 }
 
@@ -130,7 +136,7 @@ function DetailContent({ data }: { data: DetailData }) {
   const { money, day, decimalSeparator } = useFormatters();
   const { colors } = useAppTheme();
   const categoryLabel = useCategoryLabel();
-  const { item, archived, category, creator, canEdit } = data;
+  const { item, archived, category, creator, canEdit, deleted } = data;
   const converted = item.amount.currency !== item.groupAmount.currency;
   const title =
     item.kind === 'transfer'
@@ -161,9 +167,24 @@ function DetailContent({ data }: { data: DetailData }) {
     router.back();
   };
 
+  const restore = () => {
+    try {
+      if (item.kind === 'transfer') {
+        repos.transfers.restore(item.id, item.version);
+      } else {
+        repos.expenses.restore(item.id, item.version);
+      }
+    } catch (error) {
+      offerUndo({ message: describeError(error, t), undo: () => {} });
+    }
+  };
+
   return (
     <>
       <ScreenHeader title={title} />
+      {deleted ? (
+        <Banner icon={Trash2} tone="warning" message={t('entries.detail.deletedNotice')} />
+      ) : null}
       <View className="items-center gap-2 py-2">
         <View className="h-14 w-14 items-center justify-center rounded-2xl bg-primary-soft">
           <CategoryIcon
@@ -244,6 +265,14 @@ function DetailContent({ data }: { data: DetailData }) {
           </Text>
           <HelpTopic topic="movementPermissions" />
         </View>
+      ) : deleted ? (
+        <Button
+          testID="restore-entry"
+          label={t('entries.detail.restore')}
+          icon={ArchiveRestore}
+          variant="secondary"
+          onPress={restore}
+        />
       ) : (
         <View className="flex-row gap-3">
           <Button

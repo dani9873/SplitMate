@@ -18,7 +18,7 @@ Rama `fase-4c-permisos`. Diseño en `diseno.md` y tareas en `plan.md`.
 - [x] Tarea 12: `NOT_ALLOWED` en los repositorios
 - [x] Tarea 13: acciones en pantalla y ayuda
 - [x] Tarea 7b: pagadores y partes del historial por contenido (migración sin aplicar) 🔒
-- [ ] Tarea 14: historial en la app
+- [x] Tarea 14: historial en la app
 - [ ] Tarea 15: verificación, revisión, build y retiro de la v1 🔒
 
 ## Diferencias con el plan
@@ -80,5 +80,12 @@ líneas conservadas. Elegido por el usuario: arreglo en `group_history` (migraci
 `20261204100000_historial_lineas.sql`, **pendiente de `db push`**; 860 pgTAP en verde en local). Si
 además cambió el total, nombra pagadores o reparto solo cuando cambian las personas o sus partes.
 
-**Siguiente paso:** tarea 14 (historial en la app). Antes de probar en el teléfono, el usuario aplica
-el push de la 7b y corre `npm run check:data-api`.
+Diferencias de la 14 con el plan: `fetchNew` devuelve `{ entries, hasMore }` (la pantalla ofrece
+«Cargar más»); una entrada `redact` borra también el nombre anterior de lo ya guardado en el teléfono;
+quien se renombra a sí mismo se lee «Carlos pasó a llamarse Charly» y, si lo hace otra persona, «Ana
+cambió el nombre de Carlos a Charly».
+
+**Siguiente paso:** PR contra `main` y CI en verde (sin merge). Después, el usuario aplica el push de
+la 7b (`npx supabase@2.120.0 db push`) y corre `npm run check:data-api`, pide el build de EAS y prueba
+en los dos teléfonos. De la tarea 15 quedan la revisión de seguridad del cierre y el retiro de
+`sync_push` v1.

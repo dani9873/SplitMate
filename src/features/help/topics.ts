@@ -82,6 +82,14 @@ export const HELP_TOPICS = {
     title: t('help.whoAmILocked.title'),
     sections: [{ text: t('help.whoAmILocked.why') }, { text: t('help.whoAmILocked.owner') }],
   }),
+  history: (t: TFunction) => ({
+    title: t('help.history.title'),
+    sections: [
+      { text: t('help.history.what') },
+      { text: t('help.history.keep') },
+      { text: t('help.history.deleted') },
+    ],
+  }),
   movementPermissions: (t: TFunction) => ({
     title: t('help.movementPermissions.title'),
     sections: [

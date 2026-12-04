@@ -9,6 +9,7 @@ import {
   formatDay,
   formatInstant,
   formatMoney,
+  formatTime,
   type DayStyle,
 } from '@/lib/format';
 
@@ -22,6 +23,8 @@ export interface Formatters {
   day(value: CalendarDate, style: DayStyle): string;
   /** Fecha y hora de un instante, por ejemplo la última sincronización. */
   instant(value: number): string;
+  /** Solo la hora de un instante. */
+  time(value: number): string;
 }
 
 /**
@@ -41,6 +44,7 @@ export function useFormatters(): Formatters {
       money: (value: Money) => formatMoney(value, locale),
       day: (value: CalendarDate, style: DayStyle) => formatDay(value, locale, style),
       instant: (value: number) => formatInstant(value, locale),
+      time: (value: number) => formatTime(value, locale),
     }),
     [locale, calendarLocale],
   );

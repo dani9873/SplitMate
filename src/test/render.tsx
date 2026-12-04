@@ -6,6 +6,8 @@ import { createTestRepositories, type TestRepositories } from '@/db/test-utils';
 import { AccessServiceProvider } from '@/features/access';
 import { createFakeAccessService, type FakeAccessService } from '@/features/access/fake-access';
 import { AuthProvider } from '@/features/auth';
+import { createFakeHistoryService, type FakeHistoryService } from '@/features/history/fake-history';
+import { HistoryServiceProvider } from '@/features/history/HistoryProvider';
 import {
   createFakeInvitationService,
   type FakeInvitationService,
@@ -22,6 +24,8 @@ export interface RenderOptions {
   readonly access?: FakeAccessService;
   /** El servicio de invitaciones falso; por omisión, uno sin enlaces ni vista previa. */
   readonly invitations?: FakeInvitationService;
+  /** El servicio de historial falso; por omisión, uno sin nada nuevo. */
+  readonly history?: FakeHistoryService;
 }
 
 /**
@@ -45,7 +49,9 @@ export async function renderWithDatabase(
             <InvitationServiceProvider
               service={options.invitations ?? createFakeInvitationService()}
             >
-              {ui}
+              <HistoryServiceProvider service={options.history ?? createFakeHistoryService()}>
+                {ui}
+              </HistoryServiceProvider>
             </InvitationServiceProvider>
           </AccessServiceProvider>
         </SyncEngineProvider>

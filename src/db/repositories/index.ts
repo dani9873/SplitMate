@@ -6,6 +6,7 @@ import { createConflictsRepository } from './conflicts';
 import { createDraftsRepository } from './drafts';
 import { createExpensesRepository } from './expenses';
 import { createGroupsRepository, createUsersRepository } from './groups';
+import { createHistoryRepository } from './history';
 import { createInvitationLinksRepository } from './invitation-links';
 import { computeGroupBalances, type GroupBalances } from './ledger';
 import { createMembersRepository } from './members';
@@ -51,6 +52,7 @@ export function createRepositories(
     activity: createActivityRepository(ctx),
     drafts: createDraftsRepository(ctx),
     conflicts: createConflictsRepository(ctx),
+    history: createHistoryRepository(ctx),
     balances: {
       /** Saldos del grupo en su moneda y la liquidación sugerida. */
       forGroup(groupId: string): GroupBalances {
@@ -76,6 +78,7 @@ export type {
   ActivityParty,
   ActivityShare,
   ActivityTransfer,
+  FoundActivity,
 } from './activity';
 export { OTHER_CATEGORY_ID, type Category } from './categories';
 export type { AccessEntry, AccessRole } from './access';

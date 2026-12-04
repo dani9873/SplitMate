@@ -429,7 +429,9 @@
       "createdByYou": "Lo anotaste tú",
       "createdByUnknown": "Lo anotó alguien que ya no está en el grupo",
       "onlyCreator": "Solo {{name}} o el dueño del grupo pueden cambiarlo",
-      "onlyOwner": "Solo el dueño del grupo puede cambiarlo"
+      "onlyOwner": "Solo el dueño del grupo puede cambiarlo",
+      "deletedNotice": "Este movimiento está eliminado.",
+      "restore": "Restaurar"
     }
   },
   "categories": {
@@ -938,6 +940,90 @@
       "who": "Solo quien lo anotó y el dueño del grupo pueden editarlo, eliminarlo o restaurarlo.",
       "add": "Cualquiera puede anotar movimientos nuevos. Si ves un error, pide a quien lo anotó o al dueño que lo corrija.",
       "history": "Cada cambio queda en el historial del grupo, con quién lo hizo."
+    },
+    "history": {
+      "title": "Historial del grupo",
+      "what": "Aquí aparece quién anotó, cambió o eliminó cada cosa, y cuándo.",
+      "keep": "Nadie puede borrarlo ni editarlo, tampoco el dueño del grupo.",
+      "deleted": "Toca un movimiento para verlo. Uno eliminado se puede restaurar si tienes permiso."
+    }
+  },
+  "history": {
+    "title": "Historial",
+    "open": "Historial del grupo",
+    "unknownMember": "Alguien que ya no está",
+    "offline": "Sin conexión: esto es lo que ya estaba descargado.",
+    "failed": "No se pudo actualizar el historial.",
+    "retry": "Reintentar",
+    "updating": "Buscando cambios nuevos…",
+    "more": "Cargar más",
+    "moreHint": "Faltan cambios más recientes por descargar.",
+    "emptyTitle": "Todavía no hay cambios",
+    "emptyDescription": "Cuando el grupo se sincronice, aquí verás quién hizo qué.",
+    "entry": {
+      "expenseCreate": "{{actor}} anotó «{{title}}» · {{amount}}",
+      "incomeCreate": "{{actor}} anotó el ingreso «{{title}}» · {{amount}}",
+      "delete": "{{actor}} eliminó «{{title}}»",
+      "restore": "{{actor}} restauró «{{title}}»",
+      "unchanged": "{{actor}} guardó «{{title}}» sin cambios",
+      "changed": "{{actor}} cambió «{{title}}»",
+      "many": "{{actor}} cambió «{{title}}»: {{list}}",
+      "only": {
+        "amount": "{{actor}} cambió el monto de «{{title}}» de {{from}} a {{to}}",
+        "title": "{{actor}} cambió el título de «{{from}}» a «{{title}}»",
+        "kind": "{{actor}} cambió el tipo de «{{title}}»",
+        "date": "{{actor}} cambió la fecha de «{{title}}»",
+        "category": "{{actor}} cambió la categoría de «{{title}}»",
+        "notes": "{{actor}} cambió las notas de «{{title}}»",
+        "payers": "{{actor}} cambió quién pagó «{{title}}»",
+        "splits": "{{actor}} cambió el reparto de «{{title}}»",
+        "rate": "{{actor}} cambió la tasa de cambio de «{{title}}»"
+      },
+      "transferCreate": "{{actor}} anotó un pago de {{from}} a {{to}} · {{amount}}",
+      "transferDelete": "{{actor}} eliminó el pago de {{from}} a {{to}} · {{amount}}",
+      "transferRestore": "{{actor}} restauró el pago de {{from}} a {{to}} · {{amount}}",
+      "transferChanged": "{{actor}} cambió el pago de {{from}} a {{to}}: {{list}}",
+      "transferTouched": "{{actor}} cambió el pago de {{from}} a {{to}}",
+      "memberCreate": "{{actor}} agregó a {{name}}",
+      "memberSelfCreate": "{{name}} se agregó como miembro",
+      "memberDelete": "{{actor}} quitó a {{name}}",
+      "memberRestore": "{{actor}} volvió a agregar a {{name}}",
+      "memberChanged": "{{actor}} cambió los datos de {{name}}",
+      "rename": "{{actor}} cambió el nombre de {{from}} a {{to}}",
+      "renameSelf": "{{from}} pasó a llamarse {{to}}",
+      "link": "{{actor}} cambió la cuenta vinculada a {{name}}",
+      "linkSelf": "Cambió la cuenta vinculada a {{name}}",
+      "redact": "El equipo de SplitMate actualizó un nombre a pedido de la persona",
+      "joined": "{{name}} se unió al grupo",
+      "rejoined": "{{name}} volvió al grupo",
+      "left": "{{name}} salió del grupo",
+      "removedAccess": "{{actor}} le quitó el acceso a {{name}}",
+      "newOwner": "{{name}} pasó a ser dueño del grupo",
+      "accessChanged": "{{actor}} cambió el acceso de {{name}}",
+      "groupCreate": "{{actor}} creó el grupo «{{name}}»",
+      "groupDelete": "{{actor}} borró el grupo «{{name}}»",
+      "groupRestore": "{{actor}} recuperó el grupo «{{name}}»",
+      "groupRename": "{{actor}} cambió el nombre del grupo de «{{from}}» a «{{to}}»",
+      "groupCurrency": "{{actor}} cambió la moneda del grupo a {{to}}",
+      "groupChanged": "{{actor}} cambió los datos del grupo",
+      "archive": "{{actor}} archivó el grupo",
+      "unarchive": "{{actor}} desarchivó el grupo",
+      "categoryCreate": "{{actor}} creó la categoría «{{name}}»",
+      "categoryDelete": "{{actor}} eliminó la categoría «{{name}}»",
+      "categoryRestore": "{{actor}} restauró la categoría «{{name}}»",
+      "categoryChanged": "{{actor}} cambió la categoría «{{name}}»"
+    },
+    "aspect": {
+      "amount": "el monto ({{from}} → {{to}})",
+      "title": "el título (antes «{{from}}»)",
+      "kind": "el tipo",
+      "date": "la fecha",
+      "category": "la categoría",
+      "notes": "las notas",
+      "payers": "quién pagó",
+      "splits": "el reparto",
+      "rate": "la tasa de cambio",
+      "people": "quién paga a quién"
     }
   }
 }

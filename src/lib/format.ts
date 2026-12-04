@@ -93,6 +93,17 @@ export function formatInstant(value: number, locale: string): string {
   return format.format(new Date(value));
 }
 
+/** La hora de un instante en la zona del teléfono, para listas que ya muestran el día. */
+export function formatTime(value: number, locale: string): string {
+  const key = `${locale}|time`;
+  let format = dateFormats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' });
+    dateFormats.set(key, format);
+  }
+  return format.format(new Date(value));
+}
+
 /** Formatea un día de calendario sin que la zona horaria lo corra. */
 export function formatDay(value: CalendarDate, locale: string, style: DayStyle): string {
   const key = `${locale}|${style}`;

@@ -429,7 +429,9 @@
       "createdByYou": "You added it",
       "createdByUnknown": "Added by someone who is no longer in the group",
       "onlyCreator": "Only {{name}} or the group owner can change it",
-      "onlyOwner": "Only the group owner can change it"
+      "onlyOwner": "Only the group owner can change it",
+      "deletedNotice": "This entry is deleted.",
+      "restore": "Restore"
     }
   },
   "categories": {
@@ -938,6 +940,90 @@
       "who": "Only whoever added it and the group owner can edit, delete or restore it.",
       "add": "Anyone can add new entries. If you spot a mistake, ask whoever added it or the owner to fix it.",
       "history": "Every change is kept in the group's history, with who made it."
+    },
+    "history": {
+      "title": "Group history",
+      "what": "It shows who added, changed or deleted each thing, and when.",
+      "keep": "Nobody can erase or edit it, not even the group owner.",
+      "deleted": "Tap an entry to see it. A deleted one can be restored if you have permission."
+    }
+  },
+  "history": {
+    "title": "History",
+    "open": "Group history",
+    "unknownMember": "Someone no longer here",
+    "offline": "You're offline: this is what was already downloaded.",
+    "failed": "Couldn't update the history.",
+    "retry": "Try again",
+    "updating": "Looking for new changes…",
+    "more": "Load more",
+    "moreHint": "There are newer changes still to download.",
+    "emptyTitle": "No changes yet",
+    "emptyDescription": "Once the group syncs, you'll see here who did what.",
+    "entry": {
+      "expenseCreate": "{{actor}} added “{{title}}” · {{amount}}",
+      "incomeCreate": "{{actor}} added the income “{{title}}” · {{amount}}",
+      "delete": "{{actor}} deleted “{{title}}”",
+      "restore": "{{actor}} restored “{{title}}”",
+      "unchanged": "{{actor}} saved “{{title}}” with no changes",
+      "changed": "{{actor}} changed “{{title}}”",
+      "many": "{{actor}} changed “{{title}}”: {{list}}",
+      "only": {
+        "amount": "{{actor}} changed the amount of “{{title}}” from {{from}} to {{to}}",
+        "title": "{{actor}} renamed “{{from}}” to “{{title}}”",
+        "kind": "{{actor}} changed the type of “{{title}}”",
+        "date": "{{actor}} changed the date of “{{title}}”",
+        "category": "{{actor}} changed the category of “{{title}}”",
+        "notes": "{{actor}} changed the notes of “{{title}}”",
+        "payers": "{{actor}} changed who paid for “{{title}}”",
+        "splits": "{{actor}} changed the split of “{{title}}”",
+        "rate": "{{actor}} changed the exchange rate of “{{title}}”"
+      },
+      "transferCreate": "{{actor}} added a payment from {{from}} to {{to}} · {{amount}}",
+      "transferDelete": "{{actor}} deleted the payment from {{from}} to {{to}} · {{amount}}",
+      "transferRestore": "{{actor}} restored the payment from {{from}} to {{to}} · {{amount}}",
+      "transferChanged": "{{actor}} changed the payment from {{from}} to {{to}}: {{list}}",
+      "transferTouched": "{{actor}} changed the payment from {{from}} to {{to}}",
+      "memberCreate": "{{actor}} added {{name}}",
+      "memberSelfCreate": "{{name}} was added as a member",
+      "memberDelete": "{{actor}} removed {{name}}",
+      "memberRestore": "{{actor}} added {{name}} back",
+      "memberChanged": "{{actor}} changed {{name}}'s details",
+      "rename": "{{actor}} renamed {{from}} to {{to}}",
+      "renameSelf": "{{from}} is now called {{to}}",
+      "link": "{{actor}} changed the account linked to {{name}}",
+      "linkSelf": "The account linked to {{name}} changed",
+      "redact": "The SplitMate team updated a name at the person's request",
+      "joined": "{{name}} joined the group",
+      "rejoined": "{{name}} came back to the group",
+      "left": "{{name}} left the group",
+      "removedAccess": "{{actor}} removed {{name}}'s access",
+      "newOwner": "{{name}} became the group owner",
+      "accessChanged": "{{actor}} changed {{name}}'s access",
+      "groupCreate": "{{actor}} created the group “{{name}}”",
+      "groupDelete": "{{actor}} deleted the group “{{name}}”",
+      "groupRestore": "{{actor}} recovered the group “{{name}}”",
+      "groupRename": "{{actor}} renamed the group from “{{from}}” to “{{to}}”",
+      "groupCurrency": "{{actor}} changed the group's currency to {{to}}",
+      "groupChanged": "{{actor}} changed the group's details",
+      "archive": "{{actor}} archived the group",
+      "unarchive": "{{actor}} unarchived the group",
+      "categoryCreate": "{{actor}} created the category “{{name}}”",
+      "categoryDelete": "{{actor}} deleted the category “{{name}}”",
+      "categoryRestore": "{{actor}} restored the category “{{name}}”",
+      "categoryChanged": "{{actor}} changed the category “{{name}}”"
+    },
+    "aspect": {
+      "amount": "the amount ({{from}} → {{to}})",
+      "title": "the title (was “{{from}}”)",
+      "kind": "the type",
+      "date": "the date",
+      "category": "the category",
+      "notes": "the notes",
+      "payers": "who paid",
+      "splits": "the split",
+      "rate": "the exchange rate",
+      "people": "who pays whom"
     }
   }
 }
