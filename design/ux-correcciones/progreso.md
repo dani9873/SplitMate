@@ -8,6 +8,6 @@ Errores reportados en un Poco X3.
 - [x] El ícono elegido en el selector no cambiaba con el color. Causa: su fondo era fijo.
 - [x] Colores de grupo apagados. Estilo elegido: relleno intenso, con variante por tema y 3:1 contra
   el fondo (cambia también el modo claro).
-- [ ] Prueba en el teléfono y merge del PR.
+- [x] Prueba en el teléfono y PR #8 con el CI en verde
 
-**Siguiente paso:** probar en el teléfono.
+**Siguiente paso:** ninguno, mini-fase completa.
