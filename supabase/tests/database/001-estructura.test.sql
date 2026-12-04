@@ -190,7 +190,7 @@ select is(
   ),
   array[
     'can_access_group', 'group_has_access_rows', 'is_group_member', 'is_group_owner',
-    'shares_group_with'
+    'movements_without_creator', 'shares_group_with'
   ],
   'Las funciones de apoyo de RLS son SECURITY DEFINER y STABLE'
 );

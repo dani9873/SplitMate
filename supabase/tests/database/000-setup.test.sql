@@ -131,16 +131,17 @@ begin
     (tests.id('cat_oficina'), tests.id('oficina'), 'Café', 'coffee'),
     (tests.id('cat_casa'), tests.id('casa'), 'Mascotas', 'dog');
 
+  -- Creador de cada movimiento (Fase 4c): la Cena y el Café los anotó Ana, la Luz Caro.
   insert into public.expenses
     (id, group_id, kind, title, amount, currency, group_currency, group_amount, split_method,
-      category_id, occurred_on)
+      category_id, occurred_on, created_by)
   values
     (tests.id('gasto_viaje'), tests.id('viaje'), 'expense', 'Cena', 3000, 'USD', 'USD', 3000, 'equal',
-      tests.id('cat_viaje'), hoy),
+      tests.id('cat_viaje'), hoy, tests.id('ana')),
     (tests.id('gasto_oficina'), tests.id('oficina'), 'expense', 'Café', 800, 'USD', 'USD', 800,
-      'equal', tests.id('cat_oficina'), hoy),
+      'equal', tests.id('cat_oficina'), hoy, tests.id('ana')),
     (tests.id('gasto_casa'), tests.id('casa'), 'expense', 'Luz', 5000, 'EUR', 'EUR', 5000, 'equal',
-      tests.id('cat_casa'), hoy);
+      tests.id('cat_casa'), hoy, tests.id('caro'));
 
   insert into public.expense_payers (id, group_id, expense_id, member_id, amount, group_amount) values
     (tests.id('pago_viaje'), tests.id('viaje'), tests.id('gasto_viaje'), tests.id('viaje_ana'), 3000, 3000),
@@ -151,14 +152,15 @@ begin
     (tests.id('parte_viaje_beto'), tests.id('viaje'), tests.id('gasto_viaje'), tests.id('viaje_beto'), 1500, 1500),
     (tests.id('parte_casa_caro'), tests.id('casa'), tests.id('gasto_casa'), tests.id('casa_caro'), 5000, 5000);
 
+  -- La transferencia de viaje la anotó Beto (miembro, no dueño); la de casa, Caro.
   insert into public.transfers
     (id, group_id, from_member_id, to_member_id, amount, currency, group_currency, group_amount,
-      occurred_on)
+      occurred_on, created_by)
   values
     (tests.id('transf_viaje'), tests.id('viaje'), tests.id('viaje_beto'), tests.id('viaje_ana'), 1500,
-      'USD', 'USD', 1500, hoy),
+      'USD', 'USD', 1500, hoy, tests.id('beto')),
     (tests.id('transf_casa'), tests.id('casa'), tests.id('casa_zoe'), tests.id('casa_caro'), 2500,
-      'EUR', 'EUR', 2500, hoy);
+      'EUR', 'EUR', 2500, hoy, tests.id('caro'));
 end;
 $$;
 
