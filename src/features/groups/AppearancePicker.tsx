@@ -15,7 +15,8 @@ export interface AppearancePickerProps {
 
 /**
  * Ícono y color del grupo. Cada opción es un botón de radio: la elegida se marca con un
- * borde y una marca, no solo con el color.
+ * borde (ícono) o una marca (color), no solo con el color. El ícono elegido toma el color
+ * del grupo.
  */
 export function AppearancePicker({
   name,
@@ -59,10 +60,10 @@ export function AppearancePicker({
               onPress={() => onEmojiChange(option)}
               className={cn(
                 'h-12 w-12 items-center justify-center rounded-xl border-2',
-                emoji === option
-                  ? 'border-primary bg-primary-soft'
-                  : 'border-transparent bg-surface-muted',
+                emoji === option ? 'border-primary' : 'border-transparent bg-surface-muted',
               )}
+              // El elegido muestra cómo quedará el ícono: sobre el color del grupo.
+              style={emoji === option ? { backgroundColor: swatch.tile } : undefined}
             >
               <NativeText allowFontScaling={false} style={{ fontSize: 22 }}>
                 {option}
