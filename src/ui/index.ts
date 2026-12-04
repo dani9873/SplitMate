@@ -13,6 +13,7 @@ export { Checkbox, type CheckboxProps } from './Checkbox';
 export { Chip, type ChipProps } from './Chip';
 export { cn } from './cn';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
+export { HelpButton, type HelpButtonProps, type HelpSection } from './HelpButton';
 export { IconButton, type IconButtonProps } from './IconButton';
 export { Input, type InputProps } from './Input';
 export {

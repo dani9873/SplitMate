@@ -1,6 +1,6 @@
 import { FlashList } from '@shopify/flash-list';
 import { Check, ChevronDown } from 'lucide-react-native';
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
@@ -174,6 +174,8 @@ export interface CurrencyFieldProps {
   disabled?: boolean;
   hint?: string;
   testID?: string;
+  /** Se pinta junto a la etiqueta, por ejemplo un «?» de ayuda. */
+  accessory?: ReactNode;
 }
 
 /** Campo de formulario que muestra la moneda elegida y abre el selector. */
@@ -184,15 +186,19 @@ export function CurrencyField({
   disabled = false,
   hint,
   testID,
+  accessory,
 }: CurrencyFieldProps) {
   const { locale } = useFormatters();
   const { colors } = useAppTheme();
   const name = currencyName(value, locale);
   return (
     <View className="gap-1.5">
-      <Text variant="label" tone="muted">
-        {label}
-      </Text>
+      <View className="flex-row items-center gap-1">
+        <Text variant="label" tone="muted">
+          {label}
+        </Text>
+        {accessory}
+      </View>
       <Pressable
         testID={testID}
         accessibilityRole="button"

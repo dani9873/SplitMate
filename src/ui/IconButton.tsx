@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react-native';
-import { Pressable, type PressableProps } from 'react-native';
+import type { Ref } from 'react';
+import { Pressable, type PressableProps, type View } from 'react-native';
 
 import { cn } from './cn';
 import { usePressGuard } from './press-guard';
@@ -16,6 +17,8 @@ export interface IconButtonProps extends Omit<PressableProps, 'children' | 'styl
    */
   repeatable?: boolean;
   className?: string;
+  /** Para devolverle el foco del lector de pantalla. */
+  ref?: Ref<View>;
 }
 
 /**

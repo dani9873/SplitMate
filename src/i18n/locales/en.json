@@ -258,6 +258,7 @@
     "invite": "Invite"
   },
   "balance": {
+    "heading": "Balance per person",
     "youAreOwed": "You're owed {{amount}}",
     "youOwe": "You owe {{amount}}",
     "youAreSettled": "You're settled up",
@@ -825,6 +826,90 @@
       "revokeTitle": "Revoke this link?",
       "revokeMessage": "Anyone holding it won't be able to use it. People who already joined stay in the group.",
       "revokeConfirm": "Revoke"
+    }
+  },
+  "help": {
+    "buttonLabel": "Help: {{topic}}",
+    "entryType": {
+      "title": "Entry types",
+      "expense": "Someone paid for something for the group. Example: Ana pays dinner for three.",
+      "income": "Money came in that belongs to the group. Example: the rental deposit is returned.",
+      "transfer": "One person gives money to another, for example to pay back what they owe. SplitMate only records it: no money moves."
+    },
+    "entryCurrency": {
+      "title": "Entry currency",
+      "text": "Pick the currency it was paid in. If it isn't the group's currency, we ask for the exchange rate and balances are worked out in the group currency."
+    },
+    "exchangeRate": {
+      "title": "Exchange rate",
+      "text": "What 1 unit of the entry currency is worth in the group currency. Example: if 1 EUR was 1.10 USD, type 1.10.",
+      "manual": "SplitMate doesn't look up rates: type the one you got. It is saved with the entry."
+    },
+    "category": {
+      "title": "Categories",
+      "text": "They help you recognize what each entry was for. Optional: tap the selected one again to remove it."
+    },
+    "payer": {
+      "title": "Paid by",
+      "text": "Whoever put up the money. They don't have to be part of the split.",
+      "multiple": "If several people paid, turn on “Several payers” and type what each one put in. It must add up to the total."
+    },
+    "receiver": {
+      "title": "Received by",
+      "text": "Whoever now holds the money that came in.",
+      "multiple": "If several people received it, turn on “Several receivers” and type what each one holds. It must add up to the total."
+    },
+    "split": {
+      "title": "Ways to split",
+      "equalTitle": "Equal",
+      "equal": "The same for each selected person. Example: 10.00 among 3 gives 3.34, 3.33 and 3.33.",
+      "exactTitle": "Amounts",
+      "exact": "You type what each person owes. Example: out of 50, 30 and 20. They must add up to the total.",
+      "percentageTitle": "Percentages (%)",
+      "percentage": "Each person takes a percentage and they must add up to 100. Example: out of 80, 75% is 60 and 25% is 20.",
+      "sharesTitle": "Shares",
+      "shares": "More shares means paying more. Example: out of 90, with 2 shares and 1 share, they owe 60 and 30.",
+      "rounding": "If it doesn't divide evenly, the leftover cents are handed out one at a time. The parts always add up to the total."
+    },
+    "groupCurrency": {
+      "title": "Group currency",
+      "text": "Balances are worked out in it. Each entry can use another currency, with its exchange rate.",
+      "locked": "Once the group has entries, it can't be changed."
+    },
+    "inviteLink": {
+      "title": "Invite links",
+      "linkTitle": "What the link is",
+      "link": "An address to join this group. Anyone who has it can use it: share it only with people you want in.",
+      "noAccountTitle": "Members without an account",
+      "noAccount": "People added by name who don't use the app yet. They already count in expenses and balances. When they join with the link they can pick their name."
+    },
+    "inviteDuration": {
+      "title": "Expiry",
+      "text": "After that time the link stops working and you need a new one. People who already joined stay in the group.",
+      "revoke": "To cut it off sooner, revoke it in the list of links."
+    },
+    "inviteUses": {
+      "title": "Uses and statuses",
+      "uses": "Each link allows up to 10 uses: one is spent for each person who joins with it.",
+      "statuses": "Active works; expired is past its date; used up has no uses left; revoked was cancelled.",
+      "again": "“Share again” only shows on the phone that created the link."
+    },
+    "whoAreYou": {
+      "title": "Who are you?",
+      "existing": "If your name is on the list, pick it: the expenses and balances under that name become yours.",
+      "new": "If it isn't, choose “I'm someone new”: you join with no earlier entries."
+    },
+    "balances": {
+      "title": "Balances",
+      "owed": "“Is owed”: put in more than their part.",
+      "owes": "“Owes”: their part was more than what they put in.",
+      "how": "Worked out from all the group's expenses, income and payments, in the group currency."
+    },
+    "settlement": {
+      "title": "Suggested payments",
+      "few": "To settle up with as few payments as possible. So you might pay someone you didn't share that expense with.",
+      "example": "Example: if Ana owes Beto 10 and Beto owes Carla 10, it is enough for Ana to pay Carla 10.",
+      "markPaid": "“Mark as paid” records the payment once you have paid outside the app. SplitMate doesn't move money."
     }
   }
 }
