@@ -460,7 +460,8 @@
       "CURRENCY_CHANGED": "The group changed currency after this entry was recorded, so it can't be restored. Record it again.",
       "GROUP_ARCHIVED": "The group is archived: restore it to make changes.",
       "GROUP_ACCESS_LOST": "You no longer have access to this group: it's read-only.",
-      "MEMBER_LINKED": "That person has an account in the group. Remove their access before removing them."
+      "MEMBER_LINKED": "That person has an account in the group. Remove their access before removing them.",
+      "NOT_ALLOWED": "You don't have permission: only whoever added it or the group owner can change it."
     },
     "domain": {
       "UNKNOWN_CURRENCY": "That currency isn't available.",

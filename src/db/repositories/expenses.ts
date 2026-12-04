@@ -15,6 +15,7 @@ import type { TableName } from '../changes';
 import { categories, expensePayers, expenseSplits, expenses } from '../schema';
 import { OTHER_CATEGORY_ID } from './categories';
 import { conflict, invalid, notFound, parse, ruleViolation } from './errors';
+import { requireMovementPermission } from './permissions';
 import { readLocalUser } from './profile';
 import { listMembers, requireWritableGroup, type Group } from './queries';
 import type { AppDatabase, RepositoryContext } from './types';
@@ -295,6 +296,7 @@ export function createExpensesRepository(ctx: RepositoryContext) {
         throw invalid('Un gasto no cambia de grupo');
       }
       const group = requireWritableGroup(db, current.groupId);
+      requireMovementPermission(db, current);
       const allowed = new Set([
         ...listMembers(db, group.id).map((m) => m.id),
         ...current.payers.map((p) => p.memberId),
@@ -337,6 +339,7 @@ export function createExpensesRepository(ctx: RepositoryContext) {
         throw notFound('El gasto');
       }
       requireWritableGroup(db, current.groupId);
+      requireMovementPermission(db, current);
       db.transaction((tx) => {
         const now = deps.now();
         const [removed] = tx
@@ -370,6 +373,7 @@ export function createExpensesRepository(ctx: RepositoryContext) {
         throw notFound('El gasto borrado');
       }
       const group = requireWritableGroup(db, removed.groupId);
+      requireMovementPermission(db, removed);
       if (group.currency !== removed.groupCurrency) {
         throw ruleViolation(
           'CURRENCY_CHANGED',

@@ -1,9 +1,12 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 
+import { canChangeWhoIAm, canRenameMember } from '@/domain';
+
 import { groupMembers } from '../schema';
 import { hasActiveAccess } from './access';
 import { conflict, invalid, notFound, parse, ruleViolation } from './errors';
 import { computeGroupBalances } from './ledger';
+import { readPermissionContext } from './permissions';
 import { adoptLocalUser, ensureLocalUser, readLocalUser } from './profile';
 import { listAllMembers, listMembers, requireWritableGroup, type Member } from './queries';
 import type { RepositoryContext } from './types';
@@ -98,6 +101,9 @@ export function createMembersRepository(ctx: RepositoryContext) {
       const name = parse(displayNameSchema, displayName);
       const member = requireMember(id);
       requireWritableGroup(db, member.groupId);
+      if (!canRenameMember(readPermissionContext(db, member.groupId), member.userId)) {
+        throw ruleViolation('NOT_ALLOWED', 'Solo el dueño del grupo cambia ese nombre');
+      }
       return updateVersioned(member, expectedVersion, { displayName: name });
     },
 
@@ -137,6 +143,16 @@ export function createMembersRepository(ctx: RepositoryContext) {
         throw notFound('El miembro');
       }
       let user = readLocalUser(db);
+      if (user) {
+        const linked = listMembers(db, group.id).find((member) => member.userId === user?.id);
+        // Elegir a quien ya soy no cambia nada.
+        if (linked && linked.id === target?.id) {
+          return;
+        }
+        if (!canChangeWhoIAm(readPermissionContext(db, group.id), linked !== undefined)) {
+          throw ruleViolation('NOT_ALLOWED', 'Solo el dueño del grupo cambia quién es en el grupo');
+        }
+      }
       if (target?.userId && target.userId !== user?.id) {
         if (user) {
           throw ruleViolation('MEMBER_TAKEN', 'El miembro ya está vinculado a otra persona');

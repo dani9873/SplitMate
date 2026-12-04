@@ -460,7 +460,8 @@
       "CURRENCY_CHANGED": "El grupo cambió de moneda desde que se registró este movimiento, así que ya no se puede restaurar. Regístralo de nuevo.",
       "GROUP_ARCHIVED": "El grupo está archivado: restáuralo para hacer cambios.",
       "GROUP_ACCESS_LOST": "Ya no tienes acceso a este grupo: es de solo lectura.",
-      "MEMBER_LINKED": "Esa persona tiene cuenta en el grupo. Quítale el acceso antes de quitarla."
+      "MEMBER_LINKED": "Esa persona tiene cuenta en el grupo. Quítale el acceso antes de quitarla.",
+      "NOT_ALLOWED": "No tienes permiso: solo quien lo anotó o el dueño del grupo pueden cambiarlo."
     },
     "domain": {
       "UNKNOWN_CURRENCY": "Esa moneda no está disponible.",

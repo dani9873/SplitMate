@@ -165,14 +165,17 @@ describe('B se une por un enlace y descarga el grupo completo', () => {
 
 describe('A quita el acceso a B', () => {
   it('con cambios de B sin subir: el grupo queda de solo lectura, no se pierde nada y se cuenta aparte', async () => {
-    const { a, b, group, memberIds, expenses, invite, join } = await world();
+    const { a, b, group, memberIds, invite, join } = await world();
     const { token } = await invite();
     await join(b, token, memberIds[1] as string);
+    await b.sync();
+    // Un gasto de B (Fase 4c: B solo edita lo que anotó).
+    const mine = addDinner(b, group.id, memberIds, { title: 'Cena de B' });
     await b.sync();
     const before = await b.snapshot();
 
     // B edita sin conexión; A le quita el acceso.
-    editDinner(b, expenses[0]!.id, group.id, memberIds, 'Cena editada sin red');
+    editDinner(b, mine.id, group.id, memberIds, 'Cena editada sin red');
     await a.rpc('remove_access', { p_group_id: group.id, p_user_id: b.userId });
 
     const result = await b.sync();
@@ -184,15 +187,13 @@ describe('A quita el acceso a B', () => {
     // Nada se perdió: el grupo sigue en el teléfono, con el cambio sin subir.
     expect(b.groupIds()).toEqual([group.id]);
     const after = await b.snapshot();
-    expect(after.expenses.map((e) => e.title)).toEqual(['Cena editada sin red']);
+    expect(after.expenses.map((e) => e.title).sort()).toEqual(['Cena 0', 'Cena editada sin red']);
     expect(after.members).toEqual(before.members);
     // Lo pendiente no se sube y se cuenta aparte.
     expect(b.store.counts()).toEqual({ pending: 0, failed: 0, conflicts: 0, lost: 1 });
     expect(
-      await one<{ title: string }>(`select title from public.expenses where id = $1`, [
-        expenses[0]!.id,
-      ]),
-    ).toEqual({ title: 'Cena 0' });
+      await one<{ title: string }>(`select title from public.expenses where id = $1`, [mine.id]),
+    ).toEqual({ title: 'Cena de B' });
     // Y los ciclos siguientes no lo vuelven a intentar ni inventan cursores.
     await b.sync();
     expect(b.store.pullCursors()).toEqual({});
