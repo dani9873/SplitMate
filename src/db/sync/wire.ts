@@ -1,8 +1,11 @@
 import { z } from 'zod';
 
+import { currencySchema, isoDateSchema } from '../repositories/validation';
+import { parseServerInstant } from './instant';
+
 /**
- * Contrato de red de la sincronización: lo que se manda a `sync_push` y `sync_pull_v2` y lo que
- * devuelven. Todo dato que llega del servidor pasa por estos esquemas antes de tocar la base local.
+ * Contrato de red de la sincronización: lo que se manda a `sync_push_v2` y `sync_pull_v2` y lo que
+ * devuelven, y la página de `group_history`. Todo dato que llega del servidor pasa por estos esquemas antes de tocar la base local.
  * Las filas (`row`) conservan los nombres de columna del servidor (snake_case); su forma por tabla
  * se valida al aplicarlas.
  */
@@ -42,6 +45,8 @@ export const REJECT_REASONS = [
   'group_currency_changed',
   'member_linked',
   'quota',
+  // Falta de permiso (Fase 4c). Solo lo manda `sync_push_v2`: la v1 responde `failed/forbidden`.
+  'not_allowed',
 ] as const;
 export type RejectReason = (typeof REJECT_REASONS)[number];
 
@@ -148,7 +153,7 @@ const pushResultSchema = z.discriminatedUnion('status', [
   }),
 ]);
 
-/** Respuesta de `sync_push`: un resultado por envío. */
+/** Respuesta de `sync_push_v2`: un resultado por envío. */
 export const pushResponseSchema = z.array(pushResultSchema);
 
 const nextSchema = z
@@ -185,3 +190,122 @@ export const pullResponseSchema = z
     lost: z.array(uuid).max(MAX_PULL_LOST),
   })
   .transform(({ groups, has_more, lost }): PullResponse => ({ groups, hasMore: has_more, lost }));
+
+// ── Historial de un grupo (`group_history`, Fase 4c) ────────────────────────────────────────────
+
+/** Entradas por llamada: el máximo que acepta el servidor. */
+export const MAX_HISTORY_PAGE = 200;
+
+export const HISTORY_ACTIONS = ['create', 'update', 'delete', 'restore', 'redact'] as const;
+export type HistoryAction = (typeof HISTORY_ACTIONS)[number];
+
+export const HISTORY_ENTITIES = [...SYNC_ENTITIES, 'access'] as const;
+export type HistoryEntity = (typeof HISTORY_ENTITIES)[number];
+
+const text = (max: number) => z.string().max(max);
+const minorAmount = z.int().min(-Number.MAX_SAFE_INTEGER).max(Number.MAX_SAFE_INTEGER);
+const movementKind = z.enum(['expense', 'income']);
+const change = <T extends z.ZodType>(value: T) =>
+  z.tuple([value.nullable(), value.nullable()]).optional();
+
+/** Antes y después de los únicos campos que el servidor compara. Ni notas ni líneas. */
+export const historyChangesSchema = z.strictObject({
+  title: change(text(120)),
+  amount: change(minorAmount),
+  currency: change(currencySchema),
+  occurred_on: change(isoDateSchema),
+  kind: change(movementKind),
+  from_member_id: change(uuid),
+  to_member_id: change(uuid),
+  display_name: change(text(80)),
+  name: change(text(80)),
+  archived: change(z.boolean()),
+});
+export type HistoryChanges = z.output<typeof historyChangesSchema>;
+
+/** Cómo nombrar lo que cambió, según la entidad. Estricto: nada de lo que no se pidió. */
+export const historyLabelSchemas = {
+  expense: z.strictObject({
+    title: text(120),
+    kind: movementKind,
+    amount: minorAmount,
+    currency: currencySchema,
+  }),
+  transfer: z.strictObject({
+    amount: minorAmount,
+    currency: currencySchema,
+    from_member_id: uuid,
+    to_member_id: uuid,
+  }),
+  member: z.strictObject({ display_name: text(80) }),
+  category: z.strictObject({ name: text(40).nullable() }),
+  group: z.strictObject({ name: text(80) }),
+  access: z.strictObject({ member_id: uuid.nullable(), role: z.enum(['owner', 'member']) }),
+} as const;
+
+type LabelOf<E extends HistoryEntity> = z.output<(typeof historyLabelSchemas)[E]>;
+export type HistoryLabel = { [E in HistoryEntity]: LabelOf<E> }[HistoryEntity];
+
+interface HistoryEntryBase {
+  /** El id del servidor: crece con el tiempo y sirve para pedir lo nuevo. */
+  readonly id: number;
+  readonly entityId: string;
+  readonly action: HistoryAction;
+  /** Los nombres de los campos que cambiaron, sin su contenido. */
+  readonly fields: readonly string[];
+  /** Milisegundos Unix. */
+  readonly changedAt: number;
+  /** El miembro de la cuenta que hizo el cambio; nulo si no hay ninguno. Nunca la cuenta. */
+  readonly actorMemberId: string | null;
+  readonly changes: HistoryChanges | null;
+}
+
+export type HistoryEntry = {
+  [E in HistoryEntity]: HistoryEntryBase & { readonly entity: E; readonly label: LabelOf<E> };
+}[HistoryEntity];
+
+export interface HistoryPage {
+  readonly entries: HistoryEntry[];
+  readonly hasMore: boolean;
+}
+
+const historyEntry = <E extends HistoryEntity>(entity: E) =>
+  z.strictObject({
+    id: safeInteger.min(1),
+    entity: z.literal(entity),
+    entity_id: uuid,
+    action: z.enum(HISTORY_ACTIONS),
+    fields: z.array(text(40)).max(40),
+    changed_at: z.string().refine((value) => parseServerInstant(value) !== null),
+    actor_member_id: uuid.nullable(),
+    label: historyLabelSchemas[entity],
+    changes: historyChangesSchema.nullable(),
+  });
+
+const historyEntrySchema = z.discriminatedUnion('entity', [
+  historyEntry('group'),
+  historyEntry('member'),
+  historyEntry('category'),
+  historyEntry('expense'),
+  historyEntry('transfer'),
+  historyEntry('access'),
+]);
+
+/** Respuesta de `group_history`, con los nombres y la fecha en el formato de la app. */
+export const historyPageSchema = z
+  .object({
+    entries: z.array(historyEntrySchema).max(MAX_HISTORY_PAGE),
+    has_more: z.boolean(),
+  })
+  .transform(({ entries, has_more }): HistoryPage => ({
+    entries: entries.map(
+      ({ entity_id, changed_at, actor_member_id, ...entry }) =>
+        ({
+          ...entry,
+          entityId: entity_id,
+          changedAt: parseServerInstant(changed_at) as number,
+          actorMemberId: actor_member_id,
+        }) as HistoryEntry,
+    ),
+    hasMore: has_more,
+  }));

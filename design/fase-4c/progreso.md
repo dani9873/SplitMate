@@ -11,8 +11,8 @@ Rama `fase-4c-permisos`. Diseño en `diseno.md` y tareas en `plan.md`.
 - [x] Tarea 5: `group_history`
 - [x] Tarea 6: supresión del nombre (operador)
 - [x] Tarea 7: privilegios, revisión y dry-run del push n.º 1 (el `db push` lo aplica el usuario) 🔒
-- [ ] Tarea 8: reglas de permiso en el dominio
-- [ ] Tarea 9: contrato de red
+- [x] Tarea 8: reglas de permiso en el dominio
+- [x] Tarea 9: contrato de red
 - [ ] Tarea 10: base local (migración 0006)
 - [ ] Tarea 11: motor ante `not_allowed`
 - [ ] Tarea 12: `NOT_ALLOWED` en los repositorios
@@ -52,6 +52,19 @@ la misma regla del relleno: 9 gastos y 5 transferencias, los 14 con entrada `cre
 `change_log`; **0 quedan sin creador** y ninguno es de una cuenta borrada. El aviso de la migración
 debería decir «14 movimientos con creador desde el historial; 0 quedan sin creador».
 
-**Siguiente paso:** el usuario aplica `npx supabase@2.120.0 db push`; después,
-`npm run check:data-api` (con la contraseña de `prueba1` en su variable de entorno) y la decisión
-sobre B1 (`revision-seguridad.md`). Luego, tareas 8 en adelante (la app).
+## Desajustes del plan con el código (2026-12-03, antes de las tareas 10 y 11)
+
+1. **La descarga completa no traería `created_by`.** `applyUnit` (`src/db/sync/pull.ts`) deja igual
+   toda unidad cuya versión del servidor no subió, y el relleno del servidor no sube versiones. Con el
+   plan tal cual, los movimientos ya descargados quedarían sin creador y un miembro no podría cambiar
+   los suyos. Propuesta: escribir `created_by` aparte de las versiones (el servidor nunca lo cambia),
+   también en filas con cambios sin subir, sin tocar `version`.
+2. **Borrar `sync_cursors` pierde el aviso de acceso perdido.** El servidor calcula `lost` a partir de
+   los cursores que recibe: un grupo del que se expulsó a la cuenta justo antes de actualizar nunca
+   quedaría de solo lectura. Propuesta: dejar las filas con `cursor = 0` y la ronda en curso borrada.
+3. **La revisión de borradores no muestra «solo Descartar».** Hoy un `not_allowed` ofrecería «Abrir
+   formulario», «Borrar ahora» o «Usar la mía», que volverían a fallar. Además, la tarjeta de un
+   movimiento solo muestra el título: con solo «Descartar», lo escrito no se ve. Pendiente de decisión:
+   solo «Descartar», o también «Anotar como nuevo» (ruta `entries/new?fromConflict=` que ya existe).
+
+**Siguiente paso:** respuesta del usuario sobre los tres desajustes; después, tarea 10.

@@ -358,6 +358,7 @@ const CONFLICT_REASONS = [
   'group_currency_changed',
   'member_linked',
   'quota',
+  'not_allowed',
 ] as const;
 /** Qué cupo del servidor se alcanzó cuando el motivo es `quota`. */
 const QUOTAS = ['groups', 'members', 'categories', 'movements'] as const;

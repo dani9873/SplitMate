@@ -1,4 +1,11 @@
-import { pullResponseSchema, pushResponseSchema, SYNC_ENTITIES, SYNC_TABLES } from '../wire';
+import {
+  historyPageSchema,
+  MAX_HISTORY_PAGE,
+  pullResponseSchema,
+  pushResponseSchema,
+  SYNC_ENTITIES,
+  SYNC_TABLES,
+} from '../wire';
 
 const ID = '01990000-0000-7000-8000-000000000001';
 const OTHER_ID = '01990000-0000-7000-8000-000000000002';
@@ -18,6 +25,7 @@ describe('contrato de red: respuesta de sync_push', () => {
       'currency_locked',
       'group_currency_changed',
       'member_linked',
+      'not_allowed',
     ] as const) {
       expect(
         pushResponseSchema.parse([{ id: ID, status: 'rejected', reason, current: [] }]),
@@ -200,5 +208,102 @@ describe('listas del contrato', () => {
       'expense_splits',
       'transfers',
     ]);
+  });
+});
+
+describe('contrato de red: página del historial (group_history)', () => {
+  const at = '2026-12-03T10:00:00.123456+00:00';
+  const expense = {
+    id: 7,
+    entity: 'expense',
+    entity_id: ID,
+    action: 'update',
+    fields: ['amount', 'splits'],
+    changed_at: at,
+    actor_member_id: OTHER_ID,
+    label: { title: 'Cena', kind: 'expense', amount: 0, currency: 'USD' },
+    changes: { amount: [4500, 0] },
+  };
+  const page = (entry: unknown) => ({ entries: [entry], has_more: false });
+  const accepts = (entry: unknown) => historyPageSchema.safeParse(page(entry)).success;
+
+  it('convierte los nombres y la fecha a los de la app', () => {
+    expect(historyPageSchema.parse(page(expense))).toEqual({
+      hasMore: false,
+      entries: [
+        {
+          id: 7,
+          entity: 'expense',
+          entityId: ID,
+          action: 'update',
+          fields: ['amount', 'splits'],
+          changedAt: Date.parse('2026-12-03T10:00:00.123Z'),
+          actorMemberId: OTHER_ID,
+          label: { title: 'Cena', kind: 'expense', amount: 0, currency: 'USD' },
+          changes: { amount: [4500, 0] },
+        },
+      ],
+    });
+  });
+
+  it.each([
+    ['transfer', { amount: 100, currency: 'EUR', from_member_id: ID, to_member_id: OTHER_ID }],
+    ['member', { display_name: 'Ana' }],
+    ['category', { name: 'Peajes' }],
+    ['group', { name: 'Viaje' }],
+    ['access', { member_id: null, role: 'member' }],
+  ])('acepta una entrada de %s sin cambios ni actor', (entity, label) => {
+    expect(
+      accepts({
+        ...expense,
+        entity,
+        label,
+        action: 'create',
+        actor_member_id: null,
+        changes: null,
+      }),
+    ).toBe(true);
+  });
+
+  it('acepta cada acción, también la supresión de un nombre', () => {
+    for (const action of ['create', 'update', 'delete', 'restore', 'redact']) {
+      expect(accepts({ ...expense, action })).toBe(true);
+    }
+  });
+
+  it(`rechaza más de ${MAX_HISTORY_PAGE} entradas`, () => {
+    const entries = (n: number) => ({
+      entries: Array.from({ length: n }, (_, i) => ({ ...expense, id: i + 1 })),
+      has_more: true,
+    });
+
+    expect(historyPageSchema.safeParse(entries(MAX_HISTORY_PAGE)).success).toBe(true);
+    expect(historyPageSchema.safeParse(entries(MAX_HISTORY_PAGE + 1)).success).toBe(false);
+  });
+
+  it.each([
+    ['un id que no es entero', { id: 1.5 }],
+    ['un id negativo', { id: -1 }],
+    ['una acción desconocida', { action: 'purge' }],
+    ['una entidad desconocida', { entity: 'invoice' }],
+    ['una fecha sin hora', { changed_at: '2026-12-03' }],
+    ['el id de la cuenta', { actor: ID }],
+    ['la fila completa', { snapshot: [] }],
+    ['un cambio de un campo fuera de la lista', { changes: { notes: ['a', 'b'] } }],
+    ['un cambio sin el valor nuevo', { changes: { amount: [1] } }],
+    ['un título de más de 120', { label: { ...expense.label, title: 'x'.repeat(121) } }],
+    ['una moneda desconocida', { label: { ...expense.label, currency: 'ZZZ' } }],
+    ['un dato de más en la etiqueta', { label: { ...expense.label, notes: 'secreto' } }],
+    ['la etiqueta de otra entidad', { label: { display_name: 'Ana' } }],
+  ])('rechaza %s', (_name, override) => {
+    expect(accepts({ ...expense, ...override })).toBe(false);
+  });
+
+  it.each([
+    ['member', { display_name: 'x'.repeat(81) }],
+    ['group', { name: 'x'.repeat(81) }],
+    ['category', { name: 'x'.repeat(41) }],
+  ])('rechaza un nombre demasiado largo de %s', (entity, label) => {
+    expect(accepts({ ...expense, entity, label, changes: null })).toBe(false);
   });
 });
