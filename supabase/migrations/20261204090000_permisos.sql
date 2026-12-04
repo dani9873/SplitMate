@@ -784,3 +784,144 @@ create trigger expense_splits_edit_permission
 
 revoke all on function private.check_movement_edit()
   from public, anon, authenticated, service_role;
+
+-- =============================================================================================
+-- 4. Nombres de miembros y «soy yo»
+-- =============================================================================================
+
+-- Cambiar el nombre de un miembro existente: la dueña del grupo, o la cuenta que queda vinculada a
+-- él (ya lo estaba, o se vincula ahora sin tener otro miembro: lo limitan check_member_link y el
+-- índice group_members_user_unique). Crear un miembro con cualquier nombre sigue abierto.
+create function private.can_rename_member(p_group_id uuid, p_old_user uuid, p_new_user uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private.is_group_owner(p_group_id)
+    or (
+      p_new_user is not null
+      and p_new_user = (select auth.uid())
+      and (p_old_user is null or p_old_user = p_new_user)
+    );
+$$;
+
+-- Desvincularse de su miembro por sync_push: solo la dueña. Las demás cuentas eligen al unirse; para
+-- cambiar, salen del grupo (leave_group) y vuelven con un enlace nuevo.
+create function private.can_unlink_self(p_group_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private.is_group_owner(p_group_id);
+$$;
+
+-- Interruptores de reversa, como can_edit_movement. sync_apply_member corre como authenticated.
+revoke all on function private.can_rename_member(uuid, uuid, uuid)
+  from public, anon, authenticated, service_role;
+revoke all on function private.can_unlink_self(uuid)
+  from public, anon, authenticated, service_role;
+grant execute on function private.can_rename_member(uuid, uuid, uuid) to authenticated;
+grant execute on function private.can_unlink_self(uuid) to authenticated;
+
+-- Versión vigente (20261018110000_cupos.sql) con las dos reglas. Lo demás no cambia.
+create or replace function private.sync_apply_member(p_data jsonb, p_base integer, p_mutation uuid)
+returns integer
+language plpgsql
+volatile
+set search_path = ''
+as $$
+declare
+  v_id uuid;
+  v_group uuid;
+  v_new jsonb;
+  v_old jsonb;
+  v_row public.group_members;
+  v_user uuid;
+  v_deleted boolean;
+  v_version integer;
+begin
+  perform private.sync_keys(
+    p_data, array['id', 'group_id', 'display_name', 'user_id', 'role', 'deleted']
+  );
+  v_id := private.sync_uuid(p_data, 'id');
+  v_group := private.sync_uuid(p_data, 'group_id');
+  v_user := private.sync_uuid(p_data, 'user_id', true);
+  v_new := jsonb_build_object(
+    'group_id', v_group,
+    'display_name', private.sync_text(p_data, 'display_name', 1, 80),
+    'user_id', v_user,
+    'role', private.sync_enum(p_data, 'role', array['owner', 'member']),
+    'deleted', private.sync_bool(p_data, 'deleted')
+  );
+  v_deleted := (v_new ->> 'deleted')::boolean;
+
+  select * into v_row from public.group_members where id = v_id for update;
+  if not found then
+    if p_base is not null then
+      raise exception using errcode = 'SMNFD', message = 'base';
+    end if;
+    perform private.sync_check_quota('members', v_group);
+    insert into public.group_members (id, group_id, user_id, display_name, role, deleted_at)
+    values (
+      v_id, v_group, v_user, v_new ->> 'display_name', v_new ->> 'role',
+      case when v_deleted then now() end
+    )
+    returning version into v_version;
+    perform private.sync_finish(v_group, 'member', v_id, null, v_new, v_version, p_mutation);
+    return v_version;
+  end if;
+
+  if v_group is distinct from v_row.group_id then
+    perform private.sync_fail('group_id');
+  end if;
+  if v_new ->> 'role' is distinct from v_row.role then
+    perform private.sync_fail('role');
+  end if;
+  v_old := jsonb_build_object(
+    'group_id', v_row.group_id, 'display_name', v_row.display_name, 'user_id', v_row.user_id,
+    'role', v_row.role, 'deleted', v_row.deleted_at is not null
+  );
+  if v_old = v_new then
+    return v_row.version;
+  end if;
+  -- Fase 4c: el nombre lo cambia el dueño o la cuenta que queda vinculada al miembro, y en un grupo
+  -- compartido solo el dueño se desvincula (cambiar «soy yo» pide salir y volver a unirse). Así no
+  -- se puede vincular a otra persona, renombrarla y soltarla.
+  if v_new ->> 'display_name' is distinct from v_row.display_name
+    and not private.can_rename_member(v_row.group_id, v_row.user_id, v_user)
+  then
+    raise exception using errcode = 'SMNAL', message = 'not_allowed';
+  end if;
+  if v_row.user_id = (select auth.uid()) and v_user is null
+    and not private.can_unlink_self(v_row.group_id)
+  then
+    raise exception using errcode = 'SMNAL', message = 'not_allowed';
+  end if;
+  -- El miembro de una cuenta con acceso no se borra: primero se le quita el acceso. Es un rechazo
+  -- (con borrador) y no un fallo porque hay una carrera real: alguien borra a Ana sin conexión
+  -- mientras Ana se une con su enlace.
+  if v_deleted and v_row.deleted_at is null and v_row.user_id is not null and exists (
+    select 1
+    from public.group_access a
+    where a.group_id = v_row.group_id and a.user_id = v_row.user_id and a.deleted_at is null
+  ) then
+    raise exception using errcode = 'SMLNK', message = 'member_linked';
+  end if;
+  if p_base is distinct from v_row.version then
+    raise exception using errcode = 'SMCFL', message = 'conflict';
+  end if;
+
+  update public.group_members
+  set display_name = v_new ->> 'display_name',
+      user_id = v_user,
+      deleted_at = case when v_deleted then now() end
+  where id = v_id
+  returning version into v_version;
+  perform private.sync_finish(v_group, 'member', v_id, v_old, v_new, v_version, p_mutation);
+  return v_version;
+end;
+$$;

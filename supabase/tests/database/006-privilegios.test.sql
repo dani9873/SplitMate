@@ -88,6 +88,8 @@ select set_eq(
     'sync_push_v2(jsonb)',
     'private.sync_push_run(jsonb,integer)',
     'private.can_edit_movement(uuid,uuid)',
+    'private.can_rename_member(uuid,uuid,uuid)',
+    'private.can_unlink_self(uuid)',
     'sync_pull_v2(jsonb,integer)',
     'leave_group(uuid)',
     'remove_access(uuid,uuid)',
