@@ -14,7 +14,7 @@ Rama `fase-4c-permisos`. Diseño en `diseno.md` y tareas en `plan.md`.
 - [x] Tarea 8: reglas de permiso en el dominio
 - [x] Tarea 9: contrato de red
 - [x] Tarea 10: base local (migración 0006)
-- [ ] Tarea 11: motor ante `not_allowed`
+- [x] Tarea 11: motor ante `not_allowed`
 - [ ] Tarea 12: `NOT_ALLOWED` en los repositorios
 - [ ] Tarea 13: acciones en pantalla y ayuda
 - [ ] Tarea 14: historial en la app
@@ -72,4 +72,4 @@ local, el aviso de «soy yo» lleva su texto y quitar un grupo del teléfono bor
 se generó con `drizzle-kit generate` y se editó a mano, como la 0005. La prueba de la 0005 ahora
 migra solo hasta la 0005.
 
-**Siguiente paso:** tarea 11 (aviso y borrador ante `not_allowed`).
+**Siguiente paso:** tarea 12 (`NOT_ALLOWED` en los repositorios).

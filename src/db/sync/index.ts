@@ -1,6 +1,7 @@
 export {
   discardConflict,
   getConflict,
+  isWhoIAmAttempt,
   listConflicts,
   recordConflict,
   type ConflictDraft,

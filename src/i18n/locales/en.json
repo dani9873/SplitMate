@@ -654,12 +654,15 @@
       "quotaGroups": "\"{{label}}\" wasn't saved: you reached the maximum number of groups. It was kept as a draft.",
       "quotaMembers": "\"{{label}}\" wasn't saved: the group reached its maximum number of members. It was kept as a draft.",
       "quotaCategories": "\"{{label}}\" wasn't saved: the group reached its maximum number of categories. It was kept as a draft.",
-      "quotaMovements": "\"{{label}}\" wasn't saved: the group reached its maximum number of entries. It was kept as a draft."
+      "quotaMovements": "\"{{label}}\" wasn't saved: the group reached its maximum number of entries. It was kept as a draft.",
+      "notAllowedMovement": "You can't change \"{{label}}\": only whoever added it or the group owner can. Your change was kept as a draft.",
+      "notAllowedMember": "Only the owner can change that member. Your change was kept as a draft.",
+      "notAllowedWhoIAm": "Only the owner can change who you are in this group. Your change was kept as a draft."
     },
     "review": {
       "open": "Review",
       "title": "Changes to review",
-      "intro": "Someone else changed the same thing before you. What you see in the app is the current version; yours is saved here and isn't lost until you decide.",
+      "intro": "These changes of yours weren't applied. What you see in the app is the current version; yours is saved here and isn't lost until you decide.",
       "mine": "Your version",
       "current": "Current",
       "yes": "Yes",
@@ -682,7 +685,10 @@
         "quotaGroups": "Not saved: you reached the maximum number of groups.",
         "quotaMembers": "Not saved: the group reached its maximum number of members.",
         "quotaCategories": "Not saved: the group reached its maximum number of categories.",
-        "quotaMovements": "Not saved: the group reached its maximum number of entries."
+        "quotaMovements": "Not saved: the group reached its maximum number of entries.",
+        "notAllowedMovement": "Only whoever added it or the group owner can change it.",
+        "notAllowedMember": "Only the owner can change that member.",
+        "notAllowedWhoIAm": "Only the owner can change who you are in this group."
       },
       "field": {
         "name": "Name",
@@ -703,9 +709,12 @@
         "keep": "Keep",
         "useMine": "Use mine",
         "keepCurrent": "Keep the current one",
-        "understood": "Got it"
+        "understood": "Got it",
+        "addAsNew": "Add as new"
       },
-      "memberLinkedHint": "To remove them from the group, remove their access first from the group settings."
+      "memberLinkedHint": "To remove them from the group, remove their access first from the group settings.",
+      "notAllowedMovementHint": "What you typed is saved. You can add it as a new entry: the original doesn't change.",
+      "notAllowedDeletionHint": "You tried to delete it. It stays as it was."
     },
     "lost_one": "{{count}} change won't be uploaded: you no longer have access",
     "lost_other": "{{count}} changes won't be uploaded: you no longer have access",

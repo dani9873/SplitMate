@@ -12,7 +12,6 @@ import {
   applyMine,
   deleteNow,
   readConflictItem,
-  reasonKey,
   type ConflictItem,
   type FieldDiff,
 } from './conflict-review';
@@ -119,7 +118,8 @@ function ItemCard({
   // "Entendido": no hay nada que aplicar, solo enterarse.
   const onlyAcknowledge =
     (item.kind === 'deletion' && !item.canDeleteNow) ||
-    (item.kind === 'fields' && !item.canUseMine);
+    (item.kind === 'fields' && !item.canUseMine) ||
+    (item.kind === 'blocked' && item.route === null);
 
   return (
     <Card testID={`conflict-item-${id}`} className="gap-3">
@@ -128,10 +128,18 @@ function ItemCard({
         <Text variant="caption" tone="muted">
           {t(`sync.review.entity.${draft.entity}`)}
         </Text>
-        <Text variant="label">{t(`sync.review.reason.${reasonKey(draft)}`)}</Text>
+        <Text variant="label">{t(`sync.review.reason.${item.why}`)}</Text>
       </View>
 
-      {item.kind === 'fields' ? <Diffs item={item} /> : null}
+      {item.kind === 'fields' || (item.kind === 'blocked' && item.diffs.length > 0) ? (
+        <Diffs item={item} />
+      ) : null}
+      {item.kind === 'blocked' && item.route ? (
+        <Text tone="muted">{t('sync.review.notAllowedMovementHint')}</Text>
+      ) : null}
+      {item.kind === 'blocked' && draft.wasDeletion ? (
+        <Text tone="muted">{t('sync.review.notAllowedDeletionHint')}</Text>
+      ) : null}
       {item.kind === 'deletion' ? (
         <Text tone="muted">
           {draft.reason === 'member_linked'
@@ -176,6 +184,23 @@ function ItemCard({
               <Button
                 testID={`conflict-open-${id}`}
                 label={t('sync.review.action.openForm')}
+                size="sm"
+                onPress={onOpenForm}
+              />
+            </>
+          ) : null}
+          {item.kind === 'blocked' && item.route ? (
+            <>
+              <Button
+                testID={`conflict-discard-${id}`}
+                label={t('sync.review.action.discard')}
+                size="sm"
+                variant="secondary"
+                onPress={onAsk}
+              />
+              <Button
+                testID={`conflict-add-new-${id}`}
+                label={t('sync.review.action.addAsNew')}
                 size="sm"
                 onPress={onOpenForm}
               />

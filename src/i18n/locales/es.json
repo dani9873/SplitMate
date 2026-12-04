@@ -654,12 +654,15 @@
       "quotaGroups": "«{{label}}» no se guardó: llegaste al máximo de grupos. Quedó como borrador.",
       "quotaMembers": "«{{label}}» no se guardó: el grupo llegó al máximo de miembros. Quedó como borrador.",
       "quotaCategories": "«{{label}}» no se guardó: el grupo llegó al máximo de categorías. Quedó como borrador.",
-      "quotaMovements": "«{{label}}» no se guardó: el grupo llegó al máximo de movimientos. Quedó como borrador."
+      "quotaMovements": "«{{label}}» no se guardó: el grupo llegó al máximo de movimientos. Quedó como borrador.",
+      "notAllowedMovement": "No puedes cambiar «{{label}}»: solo quien lo anotó o el dueño del grupo. Tu cambio quedó como borrador.",
+      "notAllowedMember": "Solo el dueño puede cambiar ese miembro. Tu cambio quedó como borrador.",
+      "notAllowedWhoIAm": "Solo el dueño puede cambiar quién eres en este grupo. Tu cambio quedó como borrador."
     },
     "review": {
       "open": "Revisar",
       "title": "Cambios por revisar",
-      "intro": "Alguien más cambió lo mismo antes que tú. Lo que ves en la app es la versión actual; la tuya está guardada aquí y no se pierde hasta que decidas.",
+      "intro": "Estos cambios tuyos no se aplicaron. Lo que ves en la app es la versión actual; la tuya está guardada aquí y no se pierde hasta que decidas.",
       "mine": "Tu versión",
       "current": "Actual",
       "yes": "Sí",
@@ -682,7 +685,10 @@
         "quotaGroups": "No se guardó: llegaste al máximo de grupos.",
         "quotaMembers": "No se guardó: el grupo llegó al máximo de miembros.",
         "quotaCategories": "No se guardó: el grupo llegó al máximo de categorías.",
-        "quotaMovements": "No se guardó: el grupo llegó al máximo de movimientos."
+        "quotaMovements": "No se guardó: el grupo llegó al máximo de movimientos.",
+        "notAllowedMovement": "Solo quien lo anotó o el dueño del grupo pueden cambiarlo.",
+        "notAllowedMember": "Solo el dueño puede cambiar ese miembro.",
+        "notAllowedWhoIAm": "Solo el dueño puede cambiar quién eres en este grupo."
       },
       "field": {
         "name": "Nombre",
@@ -703,9 +709,12 @@
         "keep": "Mantener",
         "useMine": "Usar la mía",
         "keepCurrent": "Mantener la actual",
-        "understood": "Entendido"
+        "understood": "Entendido",
+        "addAsNew": "Anotar como nuevo"
       },
-      "memberLinkedHint": "Para quitarla del grupo, primero quítale el acceso desde los ajustes del grupo."
+      "memberLinkedHint": "Para quitarla del grupo, primero quítale el acceso desde los ajustes del grupo.",
+      "notAllowedMovementHint": "Lo que escribiste está guardado. Puedes anotarlo como un movimiento nuevo: el original no cambia.",
+      "notAllowedDeletionHint": "Intentaste eliminarlo. Sigue como estaba."
     },
     "lost_one": "{{count}} cambio no se subirá: ya no tienes acceso",
     "lost_other": "{{count}} cambios no se subirán: ya no tienes acceso",

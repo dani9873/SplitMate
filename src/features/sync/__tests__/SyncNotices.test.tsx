@@ -107,6 +107,26 @@ describe('SyncNotices', () => {
       { reason: 'quota', quota: 'movements', wasNew: true },
       '«Cena» no se guardó: el grupo llegó al máximo de movimientos. Quedó como borrador.',
     ],
+    [
+      'sin permiso sobre un gasto',
+      { reason: 'not_allowed' },
+      'No puedes cambiar «Cena»: solo quien lo anotó o el dueño del grupo. Tu cambio quedó como borrador.',
+    ],
+    [
+      'sin permiso para borrar una transferencia',
+      { reason: 'not_allowed', entity: 'transfer', label: 'Beto → Ana', wasDeletion: true },
+      'No puedes cambiar «Beto → Ana»: solo quien lo anotó o el dueño del grupo. Tu cambio quedó como borrador.',
+    ],
+    [
+      'sin permiso sobre un miembro',
+      { reason: 'not_allowed', entity: 'member', label: 'Anita' },
+      'Solo el dueño puede cambiar ese miembro. Tu cambio quedó como borrador.',
+    ],
+    [
+      'sin permiso para cambiar «soy yo»',
+      { reason: 'not_allowed', entity: 'member', label: 'Beto', whoIAm: true },
+      'Solo el dueño puede cambiar quién eres en este grupo. Tu cambio quedó como borrador.',
+    ],
   ] as const)('%s: dice qué pasó con su nombre y ofrece "Revisar"', async (_name, patch, text) => {
     const engine = createFakeSyncEngine();
     await renderNotices(engine);
