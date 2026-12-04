@@ -20,6 +20,11 @@ Rama `fase-4c-permisos`. Diseño en `diseno.md` y tareas en `plan.md`.
 - [x] Tarea 7b: pagadores y partes del historial por contenido (migración sin aplicar) 🔒
 - [x] Tarea 14: historial en la app
 - [ ] Tarea 15: verificación, revisión, build y retiro de la v1 🔒
+  - [x] Revisión de seguridad final (2026-12-04, `revision-seguridad.md`, «Revisión final»): sin
+        hallazgos críticos, altos ni medios; F1 y F2 (bajos, de diseño) quedan para decidir
+  - [ ] Pushes del servidor (n.º 1 si falta y n.º 1b) y `check:data-api` (los aplica el usuario)
+  - [ ] Build de EAS y prueba en los dos teléfonos
+  - [ ] Push n.º 2: retiro de `sync_push` v1 (y B1, si se aprueba)
 
 ## Diferencias con el plan
 
@@ -85,7 +90,7 @@ Diferencias de la 14 con el plan: `fetchNew` devuelve `{ entries, hasMore }` (la
 quien se renombra a sí mismo se lee «Carlos pasó a llamarse Charly» y, si lo hace otra persona, «Ana
 cambió el nombre de Carlos a Charly».
 
-**Siguiente paso:** PR contra `main` y CI en verde (sin merge). Después, el usuario aplica el push de
-la 7b (`npx supabase@2.120.0 db push`) y corre `npm run check:data-api`, pide el build de EAS y prueba
-en los dos teléfonos. De la tarea 15 quedan la revisión de seguridad del cierre y el retiro de
-`sync_push` v1.
+**Siguiente paso:** el usuario decide F1 y F2 de la revisión final (propuesta: aceptarlos ahora y
+revisarlos con O1), aplica los pushes del servidor (`npx supabase@2.120.0 db push`) y corre
+`npm run check:data-api`, pide el build de EAS y prueba en los dos teléfonos. Después, el push n.º 2
+(retiro de `sync_push` v1). Sin merge del PR #9 hasta entonces.
