@@ -77,7 +77,8 @@ Desajuste antes de la 14 (2026-12-03): `change_log.fields` marca `payers` y `spl
 porque la app crea líneas nuevas y el servidor las compara por id. Conservar los ids en la app se
 probó y se deshizo: la descarga incremental solo manda lo que cambió y el otro teléfono perdía las
 líneas conservadas. Elegido por el usuario: arreglo en `group_history` (migración
-`20261204100000_historial_lineas.sql`, **pendiente de `db push`**; 851 pgTAP en verde en local).
+`20261204100000_historial_lineas.sql`, **pendiente de `db push`**; 860 pgTAP en verde en local). Si
+además cambió el total, nombra pagadores o reparto solo cuando cambian las personas o sus partes.
 
 **Siguiente paso:** tarea 14 (historial en la app). Antes de probar en el teléfono, el usuario aplica
 el push de la 7b y corre `npm run check:data-api`.

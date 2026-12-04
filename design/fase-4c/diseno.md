@@ -155,6 +155,9 @@ paso, y quien lo intente queda vinculado a Ana para siempre (y en el historial).
     `group_history` compara el contenido de las líneas activas con el de la entrada anterior; el
     historial guardado no cambia. Se descartó conservar los ids en la app: la descarga incremental
     solo manda las filas que cambiaron y la app borra las que no llegan.
+  - Si además cambió el total, los montos de las líneas cambian solos: `payers` se nombra solo si
+    cambia quién paga (con varios pagadores, también sus montos) y `splits` si cambia quiénes
+    participan (por partes o porcentajes, también sus valores; por montos exactos, siempre).
 - Sin `EXECUTE` para `anon`. Textos acotados a sus límites (120, 80, 40). La respuesta cabe en 200
   entradas.
 
