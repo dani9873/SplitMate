@@ -30,6 +30,7 @@ import {
 import { useCategories } from '../categories';
 import { CurrencyPicker, currencyName } from '../currency';
 import { describeError } from '../errors/describe-error';
+import { HelpTopic } from '../help';
 import { ScreenHeader, useRouteChoice, useRouteId } from '../navigation';
 import { AmountField } from './AmountField';
 import {
@@ -475,16 +476,20 @@ function EntryForm({ data, today }: { data: FormData; today: CalendarDate }) {
         ) : null}
 
         {isNew ? (
-          <SegmentedControl
-            label={t('entries.type.label')}
-            value={values.type}
-            onChange={(next) => set('type', next)}
-            segments={ENTRY_TYPES.map((value) => ({
-              value,
-              label: t(`entries.type.${value}`),
-              testID: `type-${value}`,
-            }))}
-          />
+          <View className="flex-row items-center gap-1">
+            <SegmentedControl
+              className="flex-1"
+              label={t('entries.type.label')}
+              value={values.type}
+              onChange={(next) => set('type', next)}
+              segments={ENTRY_TYPES.map((value) => ({
+                value,
+                label: t(`entries.type.${value}`),
+                testID: `type-${value}`,
+              }))}
+            />
+            <HelpTopic topic="entryType" />
+          </View>
         ) : null}
 
         <View className="gap-3">
@@ -497,33 +502,41 @@ function EntryForm({ data, today }: { data: FormData; today: CalendarDate }) {
             onActivate={() => activate('total')}
             error={amountError}
           />
-          <Button
-            testID="entry-currency"
-            label={`${values.currency} · ${currencyName(values.currency, formatters.locale)}`}
-            accessibilityLabel={t('entries.currency.change', { currency: values.currency })}
-            variant="ghost"
-            size="sm"
-            onPress={() => setPickingCurrency(true)}
-            className="self-start"
-          />
+          <View className="flex-row items-center gap-1 self-start">
+            <Button
+              testID="entry-currency"
+              label={`${values.currency} · ${currencyName(values.currency, formatters.locale)}`}
+              accessibilityLabel={t('entries.currency.change', { currency: values.currency })}
+              variant="ghost"
+              size="sm"
+              onPress={() => setPickingCurrency(true)}
+            />
+            <HelpTopic topic="entryCurrency" />
+          </View>
           {otherCurrency ? (
             <View className="gap-1">
-              <Input
-                testID="exchange-rate"
-                label={t('entries.currency.rateLabel', {
-                  from: values.currency,
-                  to: context.groupCurrency,
-                })}
-                hint={t('entries.currency.rateHint', {
-                  from: values.currency,
-                  to: context.groupCurrency,
-                })}
-                value={values.rate}
-                onChangeText={(text) => set('rate', text.slice(0, 32))}
-                onFocus={() => setActiveField(null)}
-                keyboardType="decimal-pad"
-                error={values.rate !== '' || touched.rate ? message('rate') : undefined}
-              />
+              <View className="flex-row items-start gap-1">
+                <Input
+                  testID="exchange-rate"
+                  className="flex-1"
+                  label={t('entries.currency.rateLabel', {
+                    from: values.currency,
+                    to: context.groupCurrency,
+                  })}
+                  hint={t('entries.currency.rateHint', {
+                    from: values.currency,
+                    to: context.groupCurrency,
+                  })}
+                  value={values.rate}
+                  onChangeText={(text) => set('rate', text.slice(0, 32))}
+                  onFocus={() => setActiveField(null)}
+                  keyboardType="decimal-pad"
+                  error={values.rate !== '' || touched.rate ? message('rate') : undefined}
+                />
+                <View className="mt-6">
+                  <HelpTopic topic="exchangeRate" />
+                </View>
+              </View>
               {evaluation.converted ? (
                 <Text variant="label" tone="muted" tabular>
                   {t('entries.currency.converted', {

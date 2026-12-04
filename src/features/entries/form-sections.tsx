@@ -20,6 +20,7 @@ import {
 } from '@/ui';
 
 import { categoryIcon, type CategoryOption } from '../categories';
+import { HelpTopic, type HelpTopicId } from '../help';
 import { MemberPicker } from '../members';
 import { AmountField } from './AmountField';
 import { SPLIT_METHODS, type EntryFormValues } from './entry-form';
@@ -39,6 +40,16 @@ export function SectionLabel({ children }: { children: string }) {
     <Text variant="label" tone="muted" accessibilityRole="header">
       {children}
     </Text>
+  );
+}
+
+/** Título de sección con su «?». */
+function HeadingWithHelp({ children, topic }: { children: string; topic: HelpTopicId }) {
+  return (
+    <View className="flex-row items-center gap-1">
+      <SectionLabel>{children}</SectionLabel>
+      <HelpTopic topic={topic} />
+    </View>
   );
 }
 
@@ -132,19 +143,25 @@ export function PayersSection({
 }: PayersSectionProps) {
   const { t } = useTranslation();
   const multipleLabel = t(`entries.payer.multiple.${kind}`);
+  const helpTopic = kind === 'expense' ? 'payer' : 'receiver';
   return (
     <View className="gap-3">
       {values.multiplePayers ? (
-        <SectionLabel>{t(`entries.payer.label.${kind}`)}</SectionLabel>
+        <HeadingWithHelp topic={helpTopic}>{t(`entries.payer.label.${kind}`)}</HeadingWithHelp>
       ) : (
-        <MemberSelect
-          testID="payer-select"
-          label={t(`entries.payer.label.${kind}`)}
-          pickTitle={t(`entries.payer.pick.${kind}`)}
-          members={members}
-          value={values.payerId}
-          onChange={(id) => set('payerId', id)}
-        />
+        <View className="flex-row items-center gap-1">
+          <View className="flex-1">
+            <MemberSelect
+              testID="payer-select"
+              label={t(`entries.payer.label.${kind}`)}
+              pickTitle={t(`entries.payer.pick.${kind}`)}
+              members={members}
+              value={values.payerId}
+              onChange={(id) => set('payerId', id)}
+            />
+          </View>
+          <HelpTopic topic={helpTopic} />
+        </View>
       )}
       <View className="min-h-[44px] flex-row items-center gap-3">
         <Text className="flex-1">{multipleLabel}</Text>
@@ -222,7 +239,7 @@ export function SplitSection({
 
   return (
     <View className="gap-3">
-      <SectionLabel>{t(`entries.split.label.${kind}`)}</SectionLabel>
+      <HeadingWithHelp topic="split">{t(`entries.split.label.${kind}`)}</HeadingWithHelp>
       <SegmentedControl
         label={t('entries.split.method.label')}
         value={values.splitMethod}
@@ -403,7 +420,7 @@ export function CategoryField({
   const scrolled = useRef(false);
   return (
     <View className="gap-2">
-      <SectionLabel>{t('entries.category.label')}</SectionLabel>
+      <HeadingWithHelp topic="category">{t('entries.category.label')}</HeadingWithHelp>
       <ScrollView
         ref={scrollRef}
         horizontal

@@ -20,6 +20,7 @@ import {
   Text,
 } from '@/ui';
 
+import { HelpTopic } from '../help';
 import { ScreenHeader, useRouteId } from '../navigation';
 import { useGuardedRouter } from '../navigation/use-guarded-router';
 import { useInvitationService } from './InvitationProvider';
@@ -261,13 +262,21 @@ function InviteContent({ groupId, data }: { groupId: string; data: GroupData }) 
     <>
       <ScreenHeader title={t('invite.manage.title', { name: data.name })} />
       <View className="gap-5">
-        <Text tone="muted">{t('invite.manage.intro')}</Text>
+        <View className="flex-row items-start gap-1">
+          <Text tone="muted" className="flex-1">
+            {t('invite.manage.intro')}
+          </Text>
+          <HelpTopic topic="inviteLink" />
+        </View>
 
         {data.writable ? (
           <View className="gap-3">
-            <Text variant="subheading" accessibilityRole="header">
-              {t('invite.manage.duration')}
-            </Text>
+            <View className="flex-row items-center gap-1">
+              <Text variant="subheading" accessibilityRole="header">
+                {t('invite.manage.duration')}
+              </Text>
+              <HelpTopic topic="inviteDuration" />
+            </View>
             <SegmentedControl
               label={t('invite.manage.duration')}
               value={duration}
@@ -296,9 +305,12 @@ function InviteContent({ groupId, data }: { groupId: string; data: GroupData }) 
         ) : null}
 
         <View className="gap-3">
-          <Text variant="subheading" accessibilityRole="header">
-            {t('invite.manage.links')}
-          </Text>
+          <View className="flex-row items-center gap-1">
+            <Text variant="subheading" accessibilityRole="header">
+              {t('invite.manage.links')}
+            </Text>
+            <HelpTopic topic="inviteUses" />
+          </View>
           {list.kind === 'loading' ? (
             <View className="gap-2" testID="invite-list-loading">
               <LoadingState rows={2} />

@@ -20,6 +20,7 @@ import {
 } from '@/ui';
 import type { GroupColor } from '@/lib/group-appearance';
 
+import { HelpTopic } from '../help';
 import { ScreenHeader } from '../navigation';
 import { useGuardedRouter } from '../navigation/use-guarded-router';
 import { useSyncEngine } from '../sync';
@@ -325,9 +326,12 @@ function Ready({
             />
           ) : null}
           <View className="gap-3">
-            <Text variant="subheading" accessibilityRole="header">
-              {t('invite.screen.whoAreYou')}
-            </Text>
+            <View className="flex-row items-center gap-1">
+              <Text variant="subheading" accessibilityRole="header">
+                {t('invite.screen.whoAreYou')}
+              </Text>
+              <HelpTopic topic="whoAreYou" />
+            </View>
             <Text variant="caption" tone="muted">
               {preview.members.length === 0
                 ? t('invite.screen.noFreeMembers')

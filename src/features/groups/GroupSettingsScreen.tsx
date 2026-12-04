@@ -45,6 +45,7 @@ import { accessErrorKey, useAccessService } from '../access';
 import { absolute, balanceDirection } from '../balances';
 import { CurrencyField, CurrencyPicker } from '../currency';
 import { describeError } from '../errors/describe-error';
+import { HelpTopic } from '../help';
 import { ScreenHeader, useRouteId } from '../navigation';
 import { AppearancePicker } from './AppearancePicker';
 import { appearanceSchema, isDuplicateName, type AppearanceForm } from './group-form';
@@ -369,6 +370,7 @@ function DetailsSection({ data, readOnly }: { data: SettingsData; readOnly: bool
       />
       <CurrencyField
         label={t('groups.form.currency')}
+        accessory={<HelpTopic topic="groupCurrency" />}
         value={currency}
         disabled={readOnly || hasMovements}
         hint={hasMovements ? t('groups.form.currencyLocked') : t('groups.form.currencyHint')}

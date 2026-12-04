@@ -23,6 +23,7 @@ import {
 } from '@/ui';
 
 import { describeError } from '../errors/describe-error';
+import { HelpTopic } from '../help';
 import { useUndo } from '../undo';
 import { balanceDirection, balanceSentence } from './balance-status';
 
@@ -129,17 +130,25 @@ function BalancesContent({ groupId, data }: { groupId: string; data: BalancesDat
 
   return (
     <ScrollView contentContainerClassName="gap-6 pb-28 pt-2" testID="balances-view">
-      <Card padded={false}>
-        {data.rows.map((row, index) => (
-          <BalanceRow
-            key={row.memberId}
-            row={row}
-            max={max}
-            divider={index > 0}
-            testID={`balance-${index}`}
-          />
-        ))}
-      </Card>
+      <View className="gap-2">
+        <View className="flex-row items-center gap-1">
+          <Text variant="subheading" accessibilityRole="header">
+            {t('balance.heading')}
+          </Text>
+          <HelpTopic topic="balances" />
+        </View>
+        <Card padded={false}>
+          {data.rows.map((row, index) => (
+            <BalanceRow
+              key={row.memberId}
+              row={row}
+              max={max}
+              divider={index > 0}
+              testID={`balance-${index}`}
+            />
+          ))}
+        </Card>
+      </View>
 
       {allSettled ? (
         <EmptyState
@@ -151,9 +160,12 @@ function BalancesContent({ groupId, data }: { groupId: string; data: BalancesDat
         />
       ) : (
         <View className="gap-2">
-          <Text variant="subheading" accessibilityRole="header">
-            {t('balance.suggested')}
-          </Text>
+          <View className="flex-row items-center gap-1">
+            <Text variant="subheading" accessibilityRole="header">
+              {t('balance.suggested')}
+            </Text>
+            <HelpTopic topic="settlement" />
+          </View>
           <Text variant="caption" tone="muted">
             {t('balance.suggestedHint')}
           </Text>
