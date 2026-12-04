@@ -84,6 +84,10 @@ select set_eq(
     'private.shares_group_with(uuid)',
     -- sync_push es SECURITY INVOKER: authenticated ejecuta también todo lo que ella llama.
     'sync_push(jsonb)',
+    -- Fase 4c: la v2 (motivo not_allowed), el cuerpo común y el permiso sobre movimientos.
+    'sync_push_v2(jsonb)',
+    'private.sync_push_run(jsonb,integer)',
+    'private.can_edit_movement(uuid,uuid)',
     'sync_pull_v2(jsonb,integer)',
     'leave_group(uuid)',
     'remove_access(uuid,uuid)',
@@ -116,7 +120,7 @@ select set_eq(
     'private.sync_apply_expense(jsonb,integer,uuid)',
     'private.sync_apply_transfer(jsonb,integer,uuid)'
   ],
-  'authenticated: EXECUTE solo en las funciones de las políticas, del trigger de columnas, de sync_push, de sync_pull, de sync_pull_v2, de leave_group, de remove_access y de las cinco RPC de invitaciones'
+  'authenticated: EXECUTE solo en las funciones de las políticas, del trigger de columnas, de sync_push y sync_push_v2 (con sus permisos), de sync_pull, de sync_pull_v2, de leave_group, de remove_access y de las cinco RPC de invitaciones'
 );
 
 select is_empty(

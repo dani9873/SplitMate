@@ -2,7 +2,7 @@
 -- pone el servidor, el relleno sale de change_log y solo el creador o el dueño cambian un
 -- movimiento. En el mundo de prueba, Ana es dueña de viaje y Beto es miembro con cuenta.
 begin;
-select plan(15);
+select plan(52);
 
 select tests.crear_mundo();
 
@@ -122,6 +122,240 @@ select is(
        and x.change_seq is not distinct from a.change_seq)),
   0, 'el relleno no cambia version, updated_at ni change_seq');
 select is(private.backfill_movement_creators(), 0, 'el relleno es idempotente');
+
+-- 3. Solo el creador o el dueño cambian un movimiento -----------------------------------------
+-- Estado en este punto: gasto_viaje lo anotó Ana (dueña); u200 (gasto) y u210, u220
+-- (transferencias) los anotó Beto (miembro). Caro no está en viaje.
+
+-- Los datos de un envío salen de la fila actual (como postgres, sin RLS), con cambios encima.
+create function tests.d_gasto(p_id uuid, p_over jsonb default '{}') returns jsonb
+language sql security definer as $$
+  select jsonb_build_object('id', e.id, 'group_id', e.group_id, 'kind', e.kind, 'title', e.title,
+    'amount', e.amount, 'currency', e.currency, 'group_currency', e.group_currency,
+    'group_amount', e.group_amount, 'exchange_rate', e.exchange_rate, 'rate_date', e.rate_date,
+    'split_method', e.split_method, 'category_id', e.category_id, 'occurred_on', e.occurred_on,
+    'notes', e.notes, 'deleted', e.deleted_at is not null,
+    'payers', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'member_id', p.member_id,
+        'amount', p.amount, 'group_amount', p.group_amount) order by p.id::text)
+      from public.expense_payers p where p.expense_id = e.id and p.deleted_at is null), '[]'),
+    'splits', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'member_id', s.member_id,
+        'amount', s.amount, 'group_amount', s.group_amount, 'input_value', s.input_value)
+        order by s.id::text)
+      from public.expense_splits s where s.expense_id = e.id and s.deleted_at is null), '[]')
+  ) || p_over
+  from public.expenses e where e.id = p_id
+$$;
+
+create function tests.d_transf(p_id uuid, p_over jsonb default '{}') returns jsonb
+language sql security definer as $$
+  select jsonb_build_object('id', t.id, 'group_id', t.group_id,
+    'from_member_id', t.from_member_id, 'to_member_id', t.to_member_id, 'amount', t.amount,
+    'currency', t.currency, 'group_currency', t.group_currency, 'group_amount', t.group_amount,
+    'exchange_rate', t.exchange_rate, 'rate_date', t.rate_date, 'occurred_on', t.occurred_on,
+    'deleted', t.deleted_at is not null) || p_over
+  from public.transfers t where t.id = p_id
+$$;
+
+create function tests.ver(p_id uuid) returns integer language sql security definer as $$
+  select coalesce(
+    (select version from public.expenses where id = p_id),
+    (select version from public.transfers where id = p_id))
+$$;
+
+create function tests.historial(p_id uuid) returns integer language sql security definer as $$
+  select count(*)::integer from public.change_log where entity_id = p_id
+$$;
+
+-- Cada envío con un id nuevo. Devuelven el primer resultado.
+create sequence tests.envio start 3000;
+grant usage on sequence tests.envio to authenticated;
+create function tests.push2(p_entity text, p_base integer, p_data jsonb) returns jsonb
+language sql as $$
+  select public.sync_push_v2(jsonb_build_array(
+    tests.mut(nextval('tests.envio')::integer, p_entity, p_base, p_data))) -> 0
+$$;
+create function tests.push1(p_entity text, p_base integer, p_data jsonb) returns jsonb
+language sql as $$
+  select public.sync_push(jsonb_build_array(
+    tests.mut(nextval('tests.envio')::integer, p_entity, p_base, p_data))) -> 0
+$$;
+grant execute on all functions in schema tests to anon, authenticated;
+
+create temp table r (k text primary key, j jsonb);
+grant all on r to authenticated;
+
+-- Ana anota una transferencia propia para que Beto la intente cambiar.
+select tests.autenticar_como(tests.id('ana'));
+select is(tests.push2('transfer', null, tests.d_transf_nueva(230, jsonb_build_object(
+  'from_member_id', tests.id('viaje_ana'), 'to_member_id', tests.id('viaje_beto')))) ->> 'status',
+  'applied', 'Ana anota una transferencia');
+reset role;
+
+-- Beto contra lo de Ana.
+create temp table hist_antes as
+  select tests.historial(tests.id('gasto_viaje')) as n, tests.ver(tests.id('gasto_viaje')) as v;
+select tests.autenticar_como(tests.id('beto'));
+insert into r values
+  ('editar_v2', tests.push2('expense', 1, tests.d_gasto(tests.id('gasto_viaje'), '{"title": "Cena gratis", "notes": "monto en cero"}'))),
+  ('editar_v1', tests.push1('expense', 1, tests.d_gasto(tests.id('gasto_viaje'), '{"title": "Nada"}'))),
+  ('eliminar', tests.push2('expense', 1, tests.d_gasto(tests.id('gasto_viaje'),
+    '{"deleted": true, "payers": [], "splits": []}'))),
+  ('pagadores', tests.push2('expense', 1, tests.d_gasto(tests.id('gasto_viaje'), jsonb_build_object(
+    'payers', jsonb_build_array(jsonb_build_object('id', tests.u(240),
+      'member_id', tests.id('viaje_beto'), 'amount', 3000, 'group_amount', 3000)))))),
+  ('partes', tests.push2('expense', 1, tests.d_gasto(tests.id('gasto_viaje'), jsonb_build_object(
+    'splits', jsonb_build_array(jsonb_build_object('id', tests.u(241),
+      'member_id', tests.id('viaje_ana'), 'amount', 3000, 'group_amount', 3000,
+      'input_value', null)))))),
+  ('base_vieja', tests.push2('expense', 99, tests.d_gasto(tests.id('gasto_viaje'), '{"title": "Vieja"}'))),
+  ('sin_cambios', tests.push2('expense', 1, tests.d_gasto(tests.id('gasto_viaje')))),
+  ('transf_ajena', tests.push2('transfer', 1, tests.d_transf(tests.u(230), '{"amount": 1, "group_amount": 1}'))),
+  ('transf_ajena_v1', tests.push1('transfer', 1, tests.d_transf(tests.u(230), '{"deleted": true}')));
+reset role;
+
+select is(j ->> 'status', 'rejected', 'B no edita un gasto de A (v2: rechazado)') from r where k = 'editar_v2';
+select is(j ->> 'reason', 'not_allowed', 'el motivo es not_allowed') from r where k = 'editar_v2';
+select ok(jsonb_array_length(j -> 'current') > 0, 'el rechazo trae el gasto como está en el servidor')
+  from r where k = 'editar_v2';
+select is(j ->> 'status' || '/' || (j ->> 'reason'), 'failed/forbidden',
+  'con sync_push (v1), la app vieja recibe failed/forbidden') from r where k = 'editar_v1';
+select is(j ->> 'reason', 'not_allowed', 'B no elimina un gasto de A') from r where k = 'eliminar';
+select is(j ->> 'reason', 'not_allowed', 'B no cambia los pagadores de un gasto de A') from r where k = 'pagadores';
+select is(j ->> 'reason', 'not_allowed', 'B no cambia las partes de un gasto de A') from r where k = 'partes';
+select is(j ->> 'reason', 'not_allowed', 'sin permiso gana a un conflicto de versión') from r where k = 'base_vieja';
+select is(j ->> 'status', 'applied', 'un envío que no cambia nada se acepta') from r where k = 'sin_cambios';
+select is(j ->> 'reason', 'not_allowed', 'B no edita una transferencia de A') from r where k = 'transf_ajena';
+select is(j ->> 'reason', 'forbidden', 'ni la elimina con la v1') from r where k = 'transf_ajena_v1';
+
+select is((select amount from public.expenses where id = tests.id('gasto_viaje')), 3000::bigint,
+  'el gasto de A no cambió');
+select is((select deleted_at from public.expenses where id = tests.id('gasto_viaje')), null,
+  'ni quedó eliminado');
+select is(
+  (select count(*)::integer from public.expense_payers
+   where expense_id = tests.id('gasto_viaje') and deleted_at is null and member_id = tests.id('viaje_ana')),
+  1, 'su pagador sigue siendo Ana');
+select is(tests.ver(tests.id('gasto_viaje')), (select v from hist_antes), 'su versión no cambió');
+select is(tests.historial(tests.id('gasto_viaje')), (select n from hist_antes),
+  'y el historial no ganó entradas');
+select is((select amount from public.transfers where id = tests.u(230)), 700::bigint,
+  'la transferencia de A no cambió');
+
+-- Lo propio de Beto, y Ana (dueña) sobre lo de Beto.
+select tests.autenticar_como(tests.id('beto'));
+select is(tests.push2('expense', tests.ver(tests.u(200)),
+  tests.d_gasto(tests.u(200), '{"title": "Taxi al hotel"}')) ->> 'status',
+  'applied', 'B edita su propio gasto');
+select is(tests.push2('transfer', tests.ver(tests.u(210)),
+  tests.d_transf(tests.u(210), '{"deleted": true}')) ->> 'status',
+  'applied', 'B elimina su propia transferencia');
+select is(tests.push2('transfer', tests.ver(tests.u(210)),
+  tests.d_transf(tests.u(210), '{"deleted": false}')) ->> 'status',
+  'applied', 'y la restaura');
+reset role;
+
+select tests.autenticar_como(tests.id('ana'));
+select is(tests.push2('expense', tests.ver(tests.u(200)),
+  tests.d_gasto(tests.u(200), '{"title": "Taxi (corregido)"}')) ->> 'status',
+  'applied', 'A, dueña, edita un gasto de B');
+select is(tests.push2('transfer', tests.ver(tests.u(220)),
+  tests.d_transf(tests.u(220), '{"deleted": true}')) ->> 'status',
+  'applied', 'A, dueña, elimina una transferencia de B');
+select is(tests.push2('expense', tests.ver(tests.id('gasto_viaje')),
+  tests.d_gasto(tests.id('gasto_viaje'), '{"deleted": true, "payers": [], "splits": []}')) ->> 'status',
+  'applied', 'A elimina su gasto');
+reset role;
+select is(
+  (select actor from public.change_log where entity_id = tests.u(200) order by id desc limit 1),
+  tests.id('ana'), 'el historial guarda a la dueña como autora de la edición');
+select is((select created_by from public.expenses where id = tests.u(200)), tests.id('beto'),
+  'y el gasto sigue siendo de B');
+
+-- Restaurar es editar.
+select tests.autenticar_como(tests.id('beto'));
+select is(tests.push2('expense', tests.ver(tests.id('gasto_viaje')),
+  tests.d_gasto(tests.id('gasto_viaje'), jsonb_build_object('deleted', false,
+    'payers', jsonb_build_array(jsonb_build_object('id', tests.id('pago_viaje'),
+      'member_id', tests.id('viaje_ana'), 'amount', 3000, 'group_amount', 3000)),
+    'splits', jsonb_build_array(
+      jsonb_build_object('id', tests.id('parte_viaje_ana'), 'member_id', tests.id('viaje_ana'),
+        'amount', 1500, 'group_amount', 1500, 'input_value', null),
+      jsonb_build_object('id', tests.id('parte_viaje_beto'), 'member_id', tests.id('viaje_beto'),
+        'amount', 1500, 'group_amount', 1500, 'input_value', null))))) ->> 'reason',
+  'not_allowed', 'B no restaura un gasto de A');
+reset role;
+
+-- Sin creador: solo el dueño.
+update public.transfers set created_by = null where id = tests.id('transf_viaje');
+select tests.autenticar_como(tests.id('beto'));
+select is(tests.push2('transfer', tests.ver(tests.id('transf_viaje')),
+  tests.d_transf(tests.id('transf_viaje'), '{"amount": 1400, "group_amount": 1400}')) ->> 'reason',
+  'not_allowed', 'un movimiento sin creador no lo edita un miembro');
+reset role;
+select tests.autenticar_como(tests.id('ana'));
+select is(tests.push2('transfer', tests.ver(tests.id('transf_viaje')),
+  tests.d_transf(tests.id('transf_viaje'), '{"amount": 1400, "group_amount": 1400}')) ->> 'status',
+  'applied', 'pero sí la dueña');
+reset role;
+
+-- El cliente no puede mandar el creador.
+select tests.autenticar_como(tests.id('beto'));
+insert into r values ('con_creador', tests.push2('expense', tests.ver(tests.u(200)),
+  tests.d_gasto(tests.u(200), jsonb_build_object('created_by', tests.id('ana')))));
+reset role;
+select is(j ->> 'status' || '/' || (j ->> 'reason') || '/' || (j ->> 'field'),
+  'failed/invalid/created_by', 'un created_by en los datos se rechaza como campo inválido')
+  from r where k = 'con_creador';
+
+-- anon no tiene sync_push_v2.
+select tests.autenticar_como_anon();
+select throws_ok($$ select public.sync_push_v2('[]'::jsonb) $$, '42501', null,
+  'anon no ejecuta sync_push_v2');
+reset role;
+
+-- Ex miembro: sin acceso, ni siquiera lo suyo. Al volver con un enlace, recupera el permiso.
+select tests.autenticar_como(tests.id('ana'));
+select public.remove_access(tests.id('viaje'), tests.id('beto'));
+reset role;
+create temp table gasto_beto as select tests.d_gasto(tests.u(200), '{"title": "Taxi de vuelta"}') as d,
+  tests.ver(tests.u(200)) as v;
+grant select on gasto_beto to authenticated;
+select tests.autenticar_como(tests.id('beto'));
+insert into r values ('expulsado', tests.push2('expense', (select v from gasto_beto), (select d from gasto_beto)));
+reset role;
+-- Sin acceso, RLS le oculta la fila: el servidor responde que no existe (no revela nada).
+select is(j ->> 'status' || '/' || (j ->> 'reason'), 'failed/not_found',
+  'B expulsada no edita ni su propio gasto') from r where k = 'expulsado';
+select is((select title from public.expenses where id = tests.u(200)), 'Taxi (corregido)',
+  'y el gasto no cambió');
+
+insert into private.group_invitations
+  (id, group_id, token_hash, created_by, created_at, expires_at, max_uses, use_count)
+values (gen_random_uuid(), tests.id('viaje'), sha256(convert_to(rpad('vuelta', 43, 'x'), 'UTF8')),
+  tests.id('ana'), now(), now() + interval '1 day', 1, 0);
+select tests.autenticar_como(tests.id('beto'));
+select is(public.accept_invitation(rpad('vuelta', 43, 'x'), tests.id('viaje_beto')) ->> 'group_id',
+  tests.id('viaje')::text, 'B vuelve con un enlace nuevo');
+select is(tests.push2('expense', (select v from gasto_beto), (select d from gasto_beto)) ->> 'status',
+  'applied', 'y vuelve a poder editar su gasto');
+reset role;
+
+-- La dueña sale: el rol pasa a B, que modera; A ya no tiene acceso.
+select tests.autenticar_como(tests.id('ana'));
+select public.leave_group(tests.id('viaje'));
+reset role;
+create temp table gasto_ana as select tests.d_transf(tests.u(230), '{"amount": 650, "group_amount": 650}') as d,
+  tests.ver(tests.u(230)) as v;
+grant select on gasto_ana to authenticated;
+select tests.autenticar_como(tests.id('beto'));
+select is(tests.push2('transfer', (select v from gasto_ana), (select d from gasto_ana)) ->> 'status',
+  'applied', 'la nueva dueña edita lo que anotó la anterior');
+reset role;
+select tests.autenticar_como(tests.id('ana'));
+select is(tests.push2('transfer', tests.ver(tests.u(230)),
+  (select d from gasto_ana) || '{"amount": 600, "group_amount": 600}') ->> 'reason',
+  'not_found', 'la creadora que ya no es miembro no edita lo suyo');
+reset role;
 
 select * from finish();
 rollback;

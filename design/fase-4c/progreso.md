@@ -3,9 +3,9 @@
 Rama `fase-4c-permisos`. Diseño en `diseno.md` y tareas en `plan.md`.
 
 - [x] Diseño, plan y revisión de seguridad del diseño (2026-12-03)
-- [ ] Aprobación del usuario
-- [ ] Tarea 1: columna `created_by`, relleno y trigger del creador
-- [ ] Tarea 2: permiso sobre movimientos y `sync_push_v2`
+- [x] Aprobación del usuario (2026-12-03: tareas 1 a 7, servidor)
+- [x] Tarea 1: columna `created_by`, relleno y trigger del creador
+- [x] Tarea 2: permiso sobre movimientos y `sync_push_v2`
 - [ ] Tarea 3: segunda barrera en la tabla
 - [ ] Tarea 4: nombres de miembros y «soy yo»
 - [ ] Tarea 5: `group_history`
@@ -20,4 +20,16 @@ Rama `fase-4c-permisos`. Diseño en `diseno.md` y tareas en `plan.md`.
 - [ ] Tarea 14: historial en la app
 - [ ] Tarea 15: verificación, revisión, build y retiro de la v1 🔒
 
-**Siguiente paso:** esperar la aprobación del diseño y el plan; después, tarea 1.
+## Diferencias con el plan
+
+- Los triggers del relleno se llaman `expenses_sync_stamp` y `transfers_sync_stamp` (el plan suponía
+  `expenses_stamp`).
+- Los ayudantes de pgTAP son `tests.autenticar_como`, `tests.mut`, etc. (el plan usaba nombres en
+  inglés). `crear_mundo` ahora fija el creador de cada movimiento (Cena y Café: Ana; Luz: Caro;
+  transferencia de viaje: Beto).
+- Un ex miembro (o la creadora que salió) recibe `failed/not_found`, no `forbidden`: RLS le oculta
+  la fila y `sync_apply_*` responde «no existe». No escribe nada y no revela que la fila existe.
+- Un gasto eliminado se envía con `payers` y `splits` vacíos (regla de la 4a); restaurar vuelve a
+  mandar las líneas.
+
+**Siguiente paso:** tarea 3 (segunda barrera en la tabla).

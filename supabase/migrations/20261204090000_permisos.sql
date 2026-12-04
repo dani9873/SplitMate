@@ -132,3 +132,603 @@ begin
     v_filled, private.movements_without_creator();
 end;
 $$;
+
+-- =============================================================================================
+-- 2. Permiso sobre movimientos y sync_push_v2
+-- =============================================================================================
+
+-- Quién cambia un movimiento (editar, eliminar, restaurar, pagadores y partes): una cuenta con
+-- acceso activo que sea la dueña del grupo o la creadora del movimiento. Sin creador (nulo, o una
+-- cuenta borrada), solo la dueña. Es el interruptor de reversa: redefinirla como
+-- can_access_group(p_group_id) devuelve el comportamiento de la 4b.
+create function private.can_edit_movement(p_group_id uuid, p_created_by uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private.can_access_group(p_group_id)
+    and (
+      private.is_group_owner(p_group_id)
+      or (p_created_by is not null and p_created_by = (select auth.uid()))
+    );
+$$;
+
+revoke all on function private.can_edit_movement(uuid, uuid)
+  from public, anon, authenticated, service_role;
+-- sync_apply_* corre con el rol de quien llama.
+grant execute on function private.can_edit_movement(uuid, uuid) to authenticated;
+
+-- Versiones vigentes (20261018110000_cupos.sql) con la regla de arriba. Lo demás no cambia.
+create or replace function private.sync_apply_expense(p_data jsonb, p_base integer, p_mutation uuid)
+returns integer
+language plpgsql
+volatile
+set search_path = ''
+as $$
+declare
+  c_max constant bigint := 99999999999999;
+  v_id uuid;
+  v_group uuid;
+  v_amount bigint;
+  v_group_amount bigint;
+  v_currency text;
+  v_group_currency text;
+  v_deleted boolean;
+  v_payers jsonb;
+  v_splits jsonb;
+  v_new jsonb;
+  v_old jsonb;
+  v_row public.expenses;
+  v_version integer;
+begin
+  perform private.sync_keys(p_data, array[
+    'id', 'group_id', 'kind', 'title', 'amount', 'currency', 'group_currency', 'group_amount',
+    'exchange_rate', 'rate_date', 'split_method', 'category_id', 'occurred_on', 'notes', 'deleted',
+    'payers', 'splits'
+  ]);
+  v_id := private.sync_uuid(p_data, 'id');
+  v_group := private.sync_uuid(p_data, 'group_id');
+  v_amount := private.sync_int(p_data, 'amount', 1, c_max);
+  v_currency := private.sync_currency(p_data, 'currency');
+  v_group_currency := private.sync_currency(p_data, 'group_currency');
+  v_group_amount := private.sync_int(p_data, 'group_amount', 0, c_max);
+  v_deleted := private.sync_bool(p_data, 'deleted');
+  v_new := jsonb_build_object(
+    'group_id', v_group,
+    'kind', private.sync_enum(p_data, 'kind', array['expense', 'income']),
+    'title', private.sync_text(p_data, 'title', 1, 120),
+    'amount', v_amount,
+    'currency', v_currency,
+    'group_currency', v_group_currency,
+    'group_amount', v_group_amount,
+    'exchange_rate', private.sync_rate(p_data, 'exchange_rate'),
+    'rate_date', private.sync_date(p_data, 'rate_date', true),
+    'split_method', private.sync_enum(
+      p_data, 'split_method', array['equal', 'exact', 'percentage', 'shares']
+    ),
+    'category_id', private.sync_uuid(p_data, 'category_id', true),
+    'occurred_on', private.sync_date(p_data, 'occurred_on'),
+    'notes', private.sync_text(p_data, 'notes', 1, 1000, true),
+    'deleted', v_deleted
+  );
+  v_payers := private.sync_lines(p_data, 'payers', false, v_deleted);
+  v_splits := private.sync_lines(p_data, 'splits', true, v_deleted);
+
+  -- En la moneda del grupo no hay conversión.
+  if v_currency = v_group_currency then
+    if (v_new ->> 'exchange_rate')::numeric <> 1 then
+      perform private.sync_fail('exchange_rate');
+    end if;
+    if v_group_amount <> v_amount then
+      perform private.sync_fail('group_amount');
+    end if;
+    if exists (
+      select 1 from jsonb_array_elements(v_payers) l
+      where (l ->> 'group_amount')::bigint <> (l ->> 'amount')::bigint
+    ) then
+      perform private.sync_fail('payers');
+    end if;
+    if exists (
+      select 1 from jsonb_array_elements(v_splits) l
+      where (l ->> 'group_amount')::bigint <> (l ->> 'amount')::bigint
+    ) then
+      perform private.sync_fail('splits');
+    end if;
+  end if;
+  -- Los pagadores y las partes suman el gasto, en la moneda original y en la del grupo.
+  if not v_deleted then
+    if (select sum((l ->> 'amount')::bigint) from jsonb_array_elements(v_payers) l) <> v_amount
+      or (select sum((l ->> 'group_amount')::bigint) from jsonb_array_elements(v_payers) l)
+        <> v_group_amount
+    then
+      perform private.sync_fail('payers');
+    end if;
+    if (select sum((l ->> 'amount')::bigint) from jsonb_array_elements(v_splits) l) <> v_amount
+      or (select sum((l ->> 'group_amount')::bigint) from jsonb_array_elements(v_splits) l)
+        <> v_group_amount
+    then
+      perform private.sync_fail('splits');
+    end if;
+  end if;
+  v_new := v_new || jsonb_build_object('payers', v_payers, 'splits', v_splits);
+
+  select * into v_row from public.expenses where id = v_id for update;
+  if not found then
+    if p_base is not null then
+      raise exception using errcode = 'SMNFD', message = 'base';
+    end if;
+    perform private.sync_check_quota('movements', v_group);
+    insert into public.expenses
+      (id, group_id, kind, title, amount, currency, group_currency, group_amount, exchange_rate,
+        rate_date, split_method, category_id, occurred_on, notes, deleted_at)
+    values (
+      v_id, v_group, v_new ->> 'kind', v_new ->> 'title', v_amount, v_currency, v_group_currency,
+      v_group_amount, v_new ->> 'exchange_rate', (v_new ->> 'rate_date')::date,
+      v_new ->> 'split_method', (v_new ->> 'category_id')::uuid, (v_new ->> 'occurred_on')::date,
+      v_new ->> 'notes', case when v_deleted then now() end
+    )
+    returning version into v_version;
+  else
+    if v_group is distinct from v_row.group_id then
+      perform private.sync_fail('group_id');
+    end if;
+    v_old := jsonb_build_object(
+      'group_id', v_row.group_id, 'kind', v_row.kind, 'title', v_row.title,
+      'amount', v_row.amount, 'currency', v_row.currency, 'group_currency', v_row.group_currency,
+      'group_amount', v_row.group_amount, 'exchange_rate', v_row.exchange_rate,
+      'rate_date', v_row.rate_date, 'split_method', v_row.split_method,
+      'category_id', v_row.category_id, 'occurred_on', v_row.occurred_on, 'notes', v_row.notes,
+      'deleted', v_row.deleted_at is not null,
+      'payers', coalesce((
+        select jsonb_agg(
+          jsonb_build_object(
+            'id', p.id, 'member_id', p.member_id, 'amount', p.amount, 'group_amount', p.group_amount
+          ) order by p.id::text
+        )
+        from public.expense_payers p where p.expense_id = v_id and p.deleted_at is null
+      ), '[]'::jsonb),
+      'splits', coalesce((
+        select jsonb_agg(
+          jsonb_build_object(
+            'id', s.id, 'member_id', s.member_id, 'amount', s.amount,
+            'group_amount', s.group_amount, 'input_value', s.input_value
+          ) order by s.id::text
+        )
+        from public.expense_splits s where s.expense_id = v_id and s.deleted_at is null
+      ), '[]'::jsonb)
+    );
+    if v_old = v_new then
+      return v_row.version;
+    end if;
+    -- Fase 4c: solo el creador o el dueño cambian el gasto (también eliminar, restaurar y sus
+    -- pagadores y partes). Antes de comparar la base: sin permiso nunca es un conflicto.
+    if not private.can_edit_movement(v_row.group_id, v_row.created_by) then
+      raise exception using errcode = 'SMNAL', message = 'not_allowed';
+    end if;
+    if p_base is distinct from v_row.version then
+      raise exception using errcode = 'SMCFL', message = 'conflict';
+    end if;
+
+    -- Se toca el gasto aunque solo cambien sus partes: su versión cubre todo.
+    update public.expenses
+    set kind = v_new ->> 'kind',
+        title = v_new ->> 'title',
+        amount = v_amount,
+        currency = v_currency,
+        group_currency = v_group_currency,
+        group_amount = v_group_amount,
+        exchange_rate = v_new ->> 'exchange_rate',
+        rate_date = (v_new ->> 'rate_date')::date,
+        split_method = v_new ->> 'split_method',
+        category_id = (v_new ->> 'category_id')::uuid,
+        occurred_on = (v_new ->> 'occurred_on')::date,
+        notes = v_new ->> 'notes',
+        deleted_at = case when v_deleted then now() end
+    where id = v_id
+    returning version into v_version;
+  end if;
+
+  -- Una parte que ya existe solo cambia deleted_at: si es de otro gasto o viene con otro contenido,
+  -- es un error. Corre también con un gasto nuevo (revisión de seguridad, S1).
+  if exists (
+    select 1
+    from jsonb_array_elements(v_payers) l
+    join public.expense_payers p on p.id = (l ->> 'id')::uuid
+    where p.expense_id <> v_id
+      or p.member_id <> (l ->> 'member_id')::uuid
+      or p.amount <> (l ->> 'amount')::bigint
+      or p.group_amount <> (l ->> 'group_amount')::bigint
+  ) then
+    perform private.sync_fail('payers');
+  end if;
+  if exists (
+    select 1
+    from jsonb_array_elements(v_splits) l
+    join public.expense_splits s on s.id = (l ->> 'id')::uuid
+    where s.expense_id <> v_id
+      or s.member_id <> (l ->> 'member_id')::uuid
+      or s.amount <> (l ->> 'amount')::bigint
+      or s.group_amount <> (l ->> 'group_amount')::bigint
+      or s.input_value is distinct from (l ->> 'input_value')::bigint
+  ) then
+    perform private.sync_fail('splits');
+  end if;
+
+  -- Primero se liberan los miembros de las partes que ya no vienen, después se reactivan y se
+  -- crean las que vienen: el índice único (gasto, miembro) solo cuenta las activas.
+  update public.expense_payers p
+  set deleted_at = now()
+  where p.expense_id = v_id
+    and p.deleted_at is null
+    and not exists (
+      select 1 from jsonb_array_elements(v_payers) l where (l ->> 'id')::uuid = p.id
+    );
+  update public.expense_payers p
+  set deleted_at = null
+  from jsonb_array_elements(v_payers) l
+  where p.id = (l ->> 'id')::uuid and p.expense_id = v_id and p.deleted_at is not null;
+  insert into public.expense_payers (id, group_id, expense_id, member_id, amount, group_amount)
+  select (l ->> 'id')::uuid, v_group, v_id, (l ->> 'member_id')::uuid, (l ->> 'amount')::bigint,
+    (l ->> 'group_amount')::bigint
+  from jsonb_array_elements(v_payers) l
+  where not exists (select 1 from public.expense_payers p where p.id = (l ->> 'id')::uuid);
+
+  update public.expense_splits s
+  set deleted_at = now()
+  where s.expense_id = v_id
+    and s.deleted_at is null
+    and not exists (
+      select 1 from jsonb_array_elements(v_splits) l where (l ->> 'id')::uuid = s.id
+    );
+  update public.expense_splits s
+  set deleted_at = null
+  from jsonb_array_elements(v_splits) l
+  where s.id = (l ->> 'id')::uuid and s.expense_id = v_id and s.deleted_at is not null;
+  insert into public.expense_splits
+    (id, group_id, expense_id, member_id, amount, group_amount, input_value)
+  select (l ->> 'id')::uuid, v_group, v_id, (l ->> 'member_id')::uuid, (l ->> 'amount')::bigint,
+    (l ->> 'group_amount')::bigint, (l ->> 'input_value')::bigint
+  from jsonb_array_elements(v_splits) l
+  where not exists (select 1 from public.expense_splits s where s.id = (l ->> 'id')::uuid);
+
+  perform private.sync_finish(v_group, 'expense', v_id, v_old, v_new, v_version, p_mutation);
+  return v_version;
+end;
+$$;
+
+create or replace function private.sync_apply_transfer(p_data jsonb, p_base integer, p_mutation uuid)
+returns integer
+language plpgsql
+volatile
+set search_path = ''
+as $$
+declare
+  c_max constant bigint := 99999999999999;
+  v_id uuid;
+  v_group uuid;
+  v_from uuid;
+  v_to uuid;
+  v_amount bigint;
+  v_currency text;
+  v_group_currency text;
+  v_group_amount bigint;
+  v_deleted boolean;
+  v_new jsonb;
+  v_old jsonb;
+  v_row public.transfers;
+  v_version integer;
+begin
+  perform private.sync_keys(p_data, array[
+    'id', 'group_id', 'from_member_id', 'to_member_id', 'amount', 'currency', 'group_currency',
+    'group_amount', 'exchange_rate', 'rate_date', 'occurred_on', 'deleted'
+  ]);
+  v_id := private.sync_uuid(p_data, 'id');
+  v_group := private.sync_uuid(p_data, 'group_id');
+  v_from := private.sync_uuid(p_data, 'from_member_id');
+  v_to := private.sync_uuid(p_data, 'to_member_id');
+  v_amount := private.sync_int(p_data, 'amount', 1, c_max);
+  v_currency := private.sync_currency(p_data, 'currency');
+  v_group_currency := private.sync_currency(p_data, 'group_currency');
+  v_group_amount := private.sync_int(p_data, 'group_amount', 0, c_max);
+  v_deleted := private.sync_bool(p_data, 'deleted');
+  v_new := jsonb_build_object(
+    'group_id', v_group,
+    'from_member_id', v_from,
+    'to_member_id', v_to,
+    'amount', v_amount,
+    'currency', v_currency,
+    'group_currency', v_group_currency,
+    'group_amount', v_group_amount,
+    'exchange_rate', private.sync_rate(p_data, 'exchange_rate'),
+    'rate_date', private.sync_date(p_data, 'rate_date', true),
+    'occurred_on', private.sync_date(p_data, 'occurred_on'),
+    'deleted', v_deleted
+  );
+  if v_from = v_to then
+    perform private.sync_fail('to_member_id');
+  end if;
+  if v_currency = v_group_currency then
+    if (v_new ->> 'exchange_rate')::numeric <> 1 then
+      perform private.sync_fail('exchange_rate');
+    end if;
+    if v_group_amount <> v_amount then
+      perform private.sync_fail('group_amount');
+    end if;
+  end if;
+
+  select * into v_row from public.transfers where id = v_id for update;
+  if not found then
+    if p_base is not null then
+      raise exception using errcode = 'SMNFD', message = 'base';
+    end if;
+    perform private.sync_check_quota('movements', v_group);
+    insert into public.transfers
+      (id, group_id, from_member_id, to_member_id, amount, currency, group_currency, group_amount,
+        exchange_rate, rate_date, occurred_on, deleted_at)
+    values (
+      v_id, v_group, v_from, v_to, v_amount, v_currency, v_group_currency, v_group_amount,
+      v_new ->> 'exchange_rate', (v_new ->> 'rate_date')::date, (v_new ->> 'occurred_on')::date,
+      case when v_deleted then now() end
+    )
+    returning version into v_version;
+    perform private.sync_finish(v_group, 'transfer', v_id, null, v_new, v_version, p_mutation);
+    return v_version;
+  end if;
+
+  if v_group is distinct from v_row.group_id then
+    perform private.sync_fail('group_id');
+  end if;
+  v_old := jsonb_build_object(
+    'group_id', v_row.group_id, 'from_member_id', v_row.from_member_id,
+    'to_member_id', v_row.to_member_id, 'amount', v_row.amount, 'currency', v_row.currency,
+    'group_currency', v_row.group_currency, 'group_amount', v_row.group_amount,
+    'exchange_rate', v_row.exchange_rate, 'rate_date', v_row.rate_date,
+    'occurred_on', v_row.occurred_on, 'deleted', v_row.deleted_at is not null
+  );
+  if v_old = v_new then
+    return v_row.version;
+  end if;
+  -- Fase 4c: solo el creador o el dueño cambian la transferencia.
+  if not private.can_edit_movement(v_row.group_id, v_row.created_by) then
+    raise exception using errcode = 'SMNAL', message = 'not_allowed';
+  end if;
+  if p_base is distinct from v_row.version then
+    raise exception using errcode = 'SMCFL', message = 'conflict';
+  end if;
+
+  update public.transfers
+  set from_member_id = v_from,
+      to_member_id = v_to,
+      amount = v_amount,
+      currency = v_currency,
+      group_currency = v_group_currency,
+      group_amount = v_group_amount,
+      exchange_rate = v_new ->> 'exchange_rate',
+      rate_date = (v_new ->> 'rate_date')::date,
+      occurred_on = (v_new ->> 'occurred_on')::date,
+      deleted_at = case when v_deleted then now() end
+  where id = v_id
+  returning version into v_version;
+  perform private.sync_finish(v_group, 'transfer', v_id, v_old, v_new, v_version, p_mutation);
+  return v_version;
+end;
+$$;
+
+-- El cuerpo de sync_push (20261018110000_cupos.sql), con el protocolo como parámetro y el rechazo
+-- not_allowed (SMNAL). Vive en private (fuera de la Data API); lo llaman sync_push y sync_push_v2,
+-- que corren como authenticated.
+create function private.sync_push_run(p_mutations jsonb, p_protocol integer)
+returns jsonb
+language plpgsql
+volatile
+security invoker
+set search_path = ''
+as $$
+declare
+  c_uuid constant text :=
+    '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
+  v_uid uuid := (select auth.uid());
+  v_item jsonb;
+  v_results jsonb := '[]'::jsonb;
+  v_result jsonb;
+  v_mutation uuid;
+  v_entity text;
+  v_base integer;
+  v_data jsonb;
+  v_entity_id uuid;
+  v_group uuid;
+  v_version integer;
+  v_field text;
+  v_constraint text;
+  -- Lo que había antes de la llamada: en la API, nunca 'on'.
+  v_mark text := coalesce(current_setting('splitmate.sync_push', true), '');
+begin
+  if v_uid is null then
+    raise exception 'Se necesita una sesión' using errcode = 'insufficient_privilege';
+  end if;
+  if p_protocol is null or p_protocol not in (1, 2) then
+    raise exception 'Protocolo desconocido' using errcode = '22023';
+  end if;
+
+  -- El sobre se valida entero antes de escribir: un error aquí es de programación.
+  if jsonb_typeof(p_mutations) is distinct from 'array' then
+    raise exception 'p_mutations debe ser una lista' using errcode = '22023';
+  end if;
+  if octet_length(p_mutations::text) > 524288 then
+    raise exception 'p_mutations pasa de 512 KiB' using errcode = '54000';
+  end if;
+  if jsonb_array_length(p_mutations) > 50 then
+    raise exception 'Hasta 50 envíos por llamada' using errcode = '22023';
+  end if;
+  for v_item in select value from jsonb_array_elements(p_mutations) loop
+    if jsonb_typeof(v_item) is distinct from 'object'
+      or (select count(*) from jsonb_object_keys(v_item)) <> 4
+      or not (v_item ?& array['id', 'entity', 'base', 'data'])
+      or jsonb_typeof(v_item -> 'id') is distinct from 'string'
+      or (v_item ->> 'id') !~ c_uuid
+      or jsonb_typeof(v_item -> 'entity') is distinct from 'string'
+      or not ((v_item ->> 'entity') = any (array['group', 'member', 'category', 'expense', 'transfer']))
+      or not (
+        jsonb_typeof(v_item -> 'base') = 'null'
+        or (jsonb_typeof(v_item -> 'base') = 'number' and (v_item ->> 'base') ~ '^[1-9][0-9]{0,8}$')
+      )
+      or jsonb_typeof(v_item -> 'data') is distinct from 'object'
+    then
+      raise exception 'Envío mal formado' using errcode = '22023';
+    end if;
+  end loop;
+
+  -- La guardia de escritura (stamp_sync_row) deja pasar solo lo que escribe esta función. La
+  -- marca dura hasta el return: otra sentencia de la misma transacción (por ejemplo, otra mutación
+  -- de una petición GraphQL) no la hereda.
+  perform set_config('splitmate.sync_push', 'on', true);
+
+  for v_item in select value from jsonb_array_elements(p_mutations) loop
+    v_mutation := (v_item ->> 'id')::uuid;
+    v_entity := v_item ->> 'entity';
+    v_base := case when jsonb_typeof(v_item -> 'base') = 'number' then (v_item ->> 'base')::integer end;
+    v_data := v_item -> 'data';
+    v_entity_id := case when (v_data ->> 'id') ~ c_uuid then lower(v_data ->> 'id')::uuid end;
+
+    -- Un punto de guardado por envío: si falla, se deshace solo ese.
+    begin
+      perform pg_advisory_xact_lock(hashtextextended(v_uid::text || ':' || v_mutation::text, 0));
+      v_version := private.sync_find_mutation(v_mutation);
+      if v_version is null then
+        v_group := case v_entity
+          when 'group' then v_entity_id
+          else private.sync_uuid(v_data, 'group_id')
+        end;
+        perform private.lock_group_changes(v_group);
+        v_version := case v_entity
+          when 'group' then private.sync_apply_group(v_data, v_base, v_mutation)
+          when 'member' then private.sync_apply_member(v_data, v_base, v_mutation)
+          when 'category' then private.sync_apply_category(v_data, v_base, v_mutation)
+          when 'expense' then private.sync_apply_expense(v_data, v_base, v_mutation)
+          else private.sync_apply_transfer(v_data, v_base, v_mutation)
+        end;
+      end if;
+      v_result := jsonb_build_object(
+        'id', v_mutation, 'status', 'applied', 'version', v_version,
+        'current', private.sync_entity_rows(v_entity, v_entity_id)
+      );
+    exception
+      when sqlstate 'SMINV' then
+        get stacked diagnostics v_field = message_text;
+        v_result := jsonb_build_object(
+          'id', v_mutation, 'status', 'failed', 'reason', 'invalid', 'field', v_field
+        );
+      when sqlstate 'SMNFD' then
+        v_result := jsonb_build_object(
+          'id', v_mutation, 'status', 'failed', 'reason', 'not_found'
+        );
+      when sqlstate 'SMNAL' then
+        -- Sin permiso (Fase 4c). La app nueva recibe un rechazo con el estado del servidor, para
+        -- dejar lo suyo como borrador; la vieja (v1) no conoce el motivo y recibe forbidden.
+        if p_protocol >= 2 then
+          v_result := jsonb_build_object(
+            'id', v_mutation, 'status', 'rejected', 'reason', 'not_allowed',
+            'current', private.sync_entity_rows(v_entity, v_entity_id)
+          );
+        else
+          v_result := jsonb_build_object(
+            'id', v_mutation, 'status', 'failed', 'reason', 'forbidden'
+          );
+        end if;
+      when sqlstate 'SMCFL' then
+        v_result := jsonb_build_object(
+          'id', v_mutation, 'status', 'rejected', 'reason', 'conflict',
+          'current', private.sync_entity_rows(v_entity, v_entity_id)
+        );
+      when sqlstate 'SMCUR' then
+        v_result := jsonb_build_object(
+          'id', v_mutation, 'status', 'rejected', 'reason', 'currency_locked',
+          'current', private.sync_entity_rows(v_entity, v_entity_id)
+        );
+      when sqlstate 'SMLNK' then
+        v_result := jsonb_build_object(
+          'id', v_mutation, 'status', 'rejected', 'reason', 'member_linked',
+          'current', private.sync_entity_rows(v_entity, v_entity_id)
+        );
+      when sqlstate 'SMQTA' then
+        -- Se alcanzó un cupo (private.sync_check_quota): el mensaje dice cuál.
+        get stacked diagnostics v_field = message_text;
+        v_result := jsonb_build_object(
+          'id', v_mutation, 'status', 'rejected', 'reason', 'quota', 'quota', v_field,
+          'current', private.sync_entity_rows(v_entity, v_entity_id)
+        );
+      when sqlstate 'SMGCC' then
+        v_result := jsonb_build_object(
+          'id', v_mutation, 'status', 'rejected', 'reason', 'group_currency_changed',
+          'current', private.sync_entity_rows(v_entity, v_entity_id)
+        );
+      when unique_violation then
+        -- Otro miembro del grupo ya tiene tu cuenta: "soy yo" se movió en otro lado. Un id que ya
+        -- existe en otro grupo no es tuyo.
+        get stacked diagnostics v_constraint = constraint_name;
+        if v_constraint = 'group_members_user_unique' then
+          v_result := jsonb_build_object(
+            'id', v_mutation, 'status', 'rejected', 'reason', 'conflict',
+            'current', private.sync_entity_rows(v_entity, v_entity_id)
+          );
+        elsif v_constraint like '%\_pkey' then
+          v_result := jsonb_build_object(
+            'id', v_mutation, 'status', 'failed', 'reason', 'forbidden'
+          );
+        else
+          v_result := jsonb_build_object('id', v_mutation, 'status', 'failed', 'reason', 'error');
+        end if;
+      when insufficient_privilege then
+        v_result := jsonb_build_object(
+          'id', v_mutation, 'status', 'failed', 'reason', 'forbidden'
+        );
+      when others then
+        -- Interbloqueos, serialización, cancelaciones: la llamada entera falla y el cliente la
+        -- repite.
+        if left(sqlstate, 2) in ('40', '53', '55', '57', '58', 'XX') then
+          raise;
+        end if;
+        v_result := jsonb_build_object(
+          'id', v_mutation, 'status', 'failed',
+          'reason', case when left(sqlstate, 2) in ('22', '23') then 'invalid' else 'error' end
+        );
+    end;
+    v_results := v_results || jsonb_build_array(v_result);
+  end loop;
+
+  perform set_config('splitmate.sync_push', v_mark, true);
+  return v_results;
+end;
+$$;
+
+revoke all on function private.sync_push_run(jsonb, integer)
+  from public, anon, authenticated, service_role;
+grant execute on function private.sync_push_run(jsonb, integer) to authenticated;
+
+-- La app de la 4b: mismas reglas, y un cambio sin permiso le llega como failed/forbidden.
+-- create or replace conserva sus privilegios (006-privilegios). Se retira en el push n.º 2.
+create or replace function public.sync_push(p_mutations jsonb)
+returns jsonb
+language sql
+volatile
+security invoker
+set search_path = ''
+as $$
+  select private.sync_push_run(p_mutations, 1);
+$$;
+
+-- La app de la 4c: el rechazo not_allowed llega con la unidad del servidor.
+create function public.sync_push_v2(p_mutations jsonb)
+returns jsonb
+language sql
+volatile
+security invoker
+set search_path = ''
+as $$
+  select private.sync_push_run(p_mutations, 2);
+$$;
+
+revoke all on function public.sync_push_v2(jsonb) from public, anon, authenticated, service_role;
+grant execute on function public.sync_push_v2(jsonb) to authenticated;

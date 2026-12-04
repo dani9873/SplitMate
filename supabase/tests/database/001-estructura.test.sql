@@ -189,7 +189,7 @@ select is(
       and p.provolatile = 's'
   ),
   array[
-    'can_access_group', 'group_has_access_rows', 'is_group_member', 'is_group_owner',
+    'can_access_group', 'can_edit_movement', 'group_has_access_rows', 'is_group_member', 'is_group_owner',
     'movements_without_creator', 'shares_group_with'
   ],
   'Las funciones de apoyo de RLS son SECURITY DEFINER y STABLE'
