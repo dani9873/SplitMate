@@ -17,6 +17,7 @@ Rama `fase-4c-permisos`. Diseño en `diseno.md` y tareas en `plan.md`.
 - [x] Tarea 11: motor ante `not_allowed`
 - [x] Tarea 12: `NOT_ALLOWED` en los repositorios
 - [x] Tarea 13: acciones en pantalla y ayuda
+- [x] Tarea 7b: pagadores y partes del historial por contenido (migración sin aplicar) 🔒
 - [ ] Tarea 14: historial en la app
 - [ ] Tarea 15: verificación, revisión, build y retiro de la v1 🔒
 
@@ -72,4 +73,11 @@ local, el aviso de «soy yo» lleva su texto y quitar un grupo del teléfono bor
 se generó con `drizzle-kit generate` y se editó a mano, como la 0005. La prueba de la 0005 ahora
 migra solo hasta la 0005.
 
-**Siguiente paso:** tarea 14 (historial en la app).
+Desajuste antes de la 14 (2026-12-03): `change_log.fields` marca `payers` y `splits` en cada edición,
+porque la app crea líneas nuevas y el servidor las compara por id. Conservar los ids en la app se
+probó y se deshizo: la descarga incremental solo manda lo que cambió y el otro teléfono perdía las
+líneas conservadas. Elegido por el usuario: arreglo en `group_history` (migración
+`20261204100000_historial_lineas.sql`, **pendiente de `db push`**; 851 pgTAP en verde en local).
+
+**Siguiente paso:** tarea 14 (historial en la app). Antes de probar en el teléfono, el usuario aplica
+el push de la 7b y corre `npm run check:data-api`.

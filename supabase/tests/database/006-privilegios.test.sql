@@ -95,6 +95,8 @@ select set_eq(
     'private.history_member(uuid,uuid)',
     'private.history_changes(jsonb,jsonb)',
     'private.history_label(uuid,text,jsonb)',
+    'private.history_lines(jsonb,text)',
+    'private.history_fields(jsonb,jsonb,text[])',
     'sync_pull_v2(jsonb,integer)',
     'leave_group(uuid)',
     'remove_access(uuid,uuid)',

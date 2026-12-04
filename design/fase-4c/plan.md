@@ -500,6 +500,18 @@ función.
 
 ---
 
+### Tarea 7b: el historial nombra pagadores y partes solo si cambian 🔒
+
+**Archivos:** `supabase/migrations/20261204100000_historial_lineas.sql`,
+`supabase/tests/database/019-historial-lineas.test.sql`, `006-privilegios.test.sql`.
+
+Agregada el 2026-12-03. La app crea líneas nuevas en cada edición, así que `change_log.fields` marca
+`payers` y `splits` siempre. `group_history` se reemplaza para comparar el contenido de las líneas
+(`private.history_lines` y `private.history_fields`). El `db push` lo aplica el usuario antes de
+probar la app; después, `npm run check:data-api`.
+
+---
+
 ## Bloque B: cliente
 
 ### Tarea 8: reglas de permiso en el dominio (TDD)

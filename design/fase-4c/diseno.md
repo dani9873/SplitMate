@@ -150,6 +150,11 @@ paso, y quien lo intente queda vinculado a Ana para siempre (y en el historial).
     `amount`, `currency`, `occurred_on`, `kind`, `from_member_id`, `to_member_id`, `display_name`,
     `name` y `archived`. El anterior sale de la entrada previa de la misma entidad (`lag` sobre
     `change_log`). `notes`, `payers` y `splits` se nombran en `fields`, sin su contenido.
+  - **`payers` y `splits` solo si cambiaron** (migración `…_historial_lineas.sql`, 2026-12-03). La app
+    crea líneas con ids nuevos en cada edición y `change_log.fields` los marcaba siempre. Al leer,
+    `group_history` compara el contenido de las líneas activas con el de la entrada anterior; el
+    historial guardado no cambia. Se descartó conservar los ids en la app: la descarga incremental
+    solo manda las filas que cambiaron y la app borra las que no llegan.
 - Sin `EXECUTE` para `anon`. Textos acotados a sus límites (120, 80, 40). La respuesta cabe en 200
   entradas.
 
@@ -287,6 +292,8 @@ cambio ni siquiera se guarda sin conexión. Es comodidad: el servidor decide.
    miembros, `sync_push_run` con v1 y v2, `group_history` y `redact_member_name`. Es aditiva: la app
    de la 4b sigue funcionando y desde ese momento ya no puede editar lo ajeno (con
    `failed / forbidden`). Antes: pgTAP en verde y aprobación. Después: `check:data-api`.
+   - 🔒 **Push n.º 1b** (`…_historial_lineas.sql`): `group_history` compara las líneas por contenido.
+     Lo aplica el usuario antes de probar la app; después, `check:data-api`.
 2. Build de desarrollo con EAS para los dos teléfonos. Prueba con dos cuentas.
 3. 🔒 **Push n.º 2** (`…_retirar_sync_push_v1.sql`): solo con los dos teléfonos en el build nuevo.
 
