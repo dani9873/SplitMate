@@ -20,7 +20,7 @@ import { ALL_TABLES } from '@/db/changes';
 import { useDatabase } from '@/db/DatabaseProvider';
 import type { AccessEntry, AccessRole, Group, Member, Repositories } from '@/db/repositories';
 import { useLiveQuery } from '@/db/use-live-query';
-import type { Money } from '@/domain';
+import { canChangeWhoIAm, canRenameMember, type Money, type PermissionContext } from '@/domain';
 import { useFormatters } from '@/i18n';
 import type { GroupColor } from '@/lib/group-appearance';
 import {
@@ -62,6 +62,8 @@ interface SettingsData {
   readonly access: AccessEntry[];
   /** Mi papel en el grupo; `null` si ya no tengo acceso. */
   readonly myRole: AccessRole | null;
+  /** Qué puede cambiar esta cuenta (nombres y «soy yo»). */
+  readonly permissions: PermissionContext;
   /** Ya no tengo acceso: el grupo es una copia de solo lectura. */
   readonly lost: boolean;
 }
@@ -80,6 +82,7 @@ function readSettings(repos: Repositories, groupId: string): SettingsData | null
     localUserId: repos.profile.get()?.id ?? null,
     access: repos.access.listActive(groupId),
     myRole: repos.access.myRole(groupId),
+    permissions: repos.access.permissions(groupId),
     lost: group.accessLostAt !== null,
   };
 }
@@ -545,12 +548,14 @@ function MembersSection({ data, readOnly }: { data: SettingsData; readOnly: bool
               </View>
               {readOnly ? null : (
                 <>
-                  <IconButton
-                    icon={Pencil}
-                    tone="fgMuted"
-                    label={t('groups.settings.rename', { name: member.displayName })}
-                    onPress={() => setRenaming(member)}
-                  />
+                  {canRenameMember(data.permissions, member.userId) ? (
+                    <IconButton
+                      icon={Pencil}
+                      tone="fgMuted"
+                      label={t('groups.settings.rename', { name: member.displayName })}
+                      onPress={() => setRenaming(member)}
+                    />
+                  ) : null}
                   {entry ? (
                     // Un miembro con cuenta y acceso no se borra: el dueño le quita el acceso.
                     data.myRole === 'owner' && !isMe ? (
@@ -687,6 +692,21 @@ function MeSection({ data, readOnly }: { data: SettingsData; readOnly: boolean }
     ...data.members.map((m) => ({ id: m.id as string | null, label: m.displayName })),
     { id: null, label: t('groups.settings.noneOfThem') },
   ];
+
+  // En un grupo compartido, quien no es dueño elige una sola vez.
+  if (!readOnly && current && !canChangeWhoIAm(data.permissions, true)) {
+    return (
+      <View className="gap-3">
+        <SectionTitle>{t('groups.settings.meTitle')}</SectionTitle>
+        <View className="flex-row items-center gap-2">
+          <Text tone="muted" className="flex-1">
+            {t('groups.settings.whoAmILocked', { name: current.displayName })}
+          </Text>
+          <HelpTopic topic="whoAmILocked" />
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View className="gap-3">

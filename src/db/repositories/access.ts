@@ -18,6 +18,7 @@ import {
   transfers,
 } from '../schema';
 import { invalid, notFound } from './errors';
+import { readPermissionContext } from './permissions';
 import { readLocalUser } from './profile';
 import type { AppDatabase, RepositoryContext } from './types';
 
@@ -78,6 +79,11 @@ export function createAccessRepository(ctx: RepositoryContext) {
   return {
     /** Las cuentas con acceso activo al grupo. Vacío si el grupo todavía no bajó su acceso. */
     listActive,
+
+    /** Qué puede cambiar esta cuenta en el grupo, para las reglas del dominio. */
+    permissions(groupId: string) {
+      return readPermissionContext(db, groupId);
+    },
 
     /**
      * Mi papel en el grupo: `owner` o `member`; `null` si ya no tengo acceso. Un grupo que todavía

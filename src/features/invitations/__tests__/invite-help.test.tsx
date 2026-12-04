@@ -61,6 +61,7 @@ describe('ayuda de las invitaciones', () => {
     await renderWithDatabase(<InviteScreen />, ctx, { invitations });
     await user.press(await screen.findByTestId('help-whoAreYou'));
     expect(screen.getByText(/Si tu nombre está en la lista/)).toBeOnTheScreen();
+    expect(screen.getByText(/saliendo del grupo y volviendo a unirte/)).toBeOnTheScreen();
     expect(screen.getByRole('radio', { name: 'Xime' })).not.toBeChecked();
   });
 });

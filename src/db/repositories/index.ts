@@ -80,6 +80,7 @@ export type {
 export { OTHER_CATEGORY_ID, type Category } from './categories';
 export type { AccessEntry, AccessRole } from './access';
 export type { InvitationLink } from './invitation-links';
+export { effectiveCreator, type MovementOwnership } from './permissions';
 export type { ConflictDraft } from './conflicts';
 export type { Expense, ExpensePayer, ExpenseSplit, ExpenseWithParts } from './expenses';
 export type { GroupSummary } from './groups';

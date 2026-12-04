@@ -4,8 +4,14 @@ import { View } from 'react-native';
 
 import { ALL_TABLES } from '@/db/changes';
 import { useDatabase } from '@/db/DatabaseProvider';
-import type { ActivityItem, ActivityShare, Repositories } from '@/db/repositories';
+import {
+  effectiveCreator,
+  type ActivityItem,
+  type ActivityShare,
+  type Repositories,
+} from '@/db/repositories';
 import { useLiveQuery } from '@/db/use-live-query';
+import { canEditMovement } from '@/domain';
 import { useFormatters } from '@/i18n';
 import {
   Button,
@@ -22,6 +28,7 @@ import {
 
 import { CategoryIcon, useCategoryLabel } from '../categories';
 import { describeError } from '../errors/describe-error';
+import { HelpTopic } from '../help';
 import { ScreenHeader, useRouteId } from '../navigation';
 import { useUndo } from '../undo';
 import { useGuardedRouter } from '@/features/navigation/use-guarded-router';
@@ -30,6 +37,29 @@ interface DetailData {
   readonly item: ActivityItem;
   readonly archived: boolean;
   readonly category: { key: string | null; name: string | null; icon: string } | null;
+  /** Quién lo anotó: esta cuenta, o el nombre de su miembro (nulo si ya no está o no se sabe). */
+  readonly creator: { readonly mine: boolean; readonly name: string | null };
+  /** Esta cuenta puede editarlo y eliminarlo. */
+  readonly canEdit: boolean;
+}
+
+/** Quién anotó el movimiento y si esta cuenta lo puede cambiar. */
+function readOwnership(
+  repos: Repositories,
+  item: ActivityItem,
+): Pick<DetailData, 'creator' | 'canEdit'> {
+  const row = item.kind === 'transfer' ? repos.transfers.get(item.id) : repos.expenses.get(item.id);
+  const context = repos.access.permissions(item.groupId);
+  const creatorId = row ? effectiveCreator(row, context.localUserId) : null;
+  const mine = creatorId !== null && creatorId === context.localUserId;
+  const member =
+    creatorId === null
+      ? undefined
+      : repos.members.listByGroup(item.groupId).find((m) => m.userId === creatorId);
+  return {
+    creator: { mine, name: member?.displayName ?? null },
+    canEdit: canEditMovement(context, creatorId),
+  };
 }
 
 function readDetail(repos: Repositories, groupId: string, entryId: string): DetailData | null {
@@ -43,7 +73,12 @@ function readDetail(repos: Repositories, groupId: string, entryId: string): Deta
       ? null
       : (repos.categories.list().find((c) => c.id === item.categoryId) ?? null);
   // Archivado o sin acceso: de solo lectura.
-  return { item, archived: group.archivedAt !== null || group.accessLostAt !== null, category };
+  return {
+    item,
+    archived: group.archivedAt !== null || group.accessLostAt !== null,
+    category,
+    ...readOwnership(repos, item),
+  };
 }
 
 /** Detalle de un movimiento: quién pagó, cómo se dividió y la tasa si hubo conversión. */
@@ -95,7 +130,7 @@ function DetailContent({ data }: { data: DetailData }) {
   const { money, day, decimalSeparator } = useFormatters();
   const { colors } = useAppTheme();
   const categoryLabel = useCategoryLabel();
-  const { item, archived, category } = data;
+  const { item, archived, category, creator, canEdit } = data;
   const converted = item.amount.currency !== item.groupAmount.currency;
   const title =
     item.kind === 'transfer'
@@ -151,6 +186,13 @@ function DetailContent({ data }: { data: DetailData }) {
             {categoryLabel(category)}
           </Text>
         ) : null}
+        <Text variant="caption" tone="muted">
+          {creator.mine
+            ? t('entries.detail.createdByYou')
+            : creator.name
+              ? t('entries.detail.createdBy', { name: creator.name })
+              : t('entries.detail.createdByUnknown')}
+        </Text>
       </View>
 
       {item.kind === 'transfer' ? (
@@ -192,7 +234,17 @@ function DetailContent({ data }: { data: DetailData }) {
         </Text>
       ) : null}
 
-      {archived ? null : (
+      {archived ? null : !canEdit ? (
+        // La acción no se ofrece; el servidor la rechazaría igual.
+        <View className="flex-row items-center gap-2">
+          <Text tone="muted" className="flex-1">
+            {creator.name
+              ? t('entries.detail.onlyCreator', { name: creator.name })
+              : t('entries.detail.onlyOwner')}
+          </Text>
+          <HelpTopic topic="movementPermissions" />
+        </View>
+      ) : (
         <View className="flex-row gap-3">
           <Button
             testID="edit-entry"
