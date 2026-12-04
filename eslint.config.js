@@ -45,7 +45,14 @@ module.exports = defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          paths: [{ name: 'expo-sqlite', message: 'Usa los repositorios de @/db/repositories.' }],
+          paths: [
+            { name: 'expo-sqlite', message: 'Usa los repositorios de @/db/repositories.' },
+            {
+              name: 'expo-router',
+              importNames: ['useRouter', 'router', 'Link', 'useNavigation'],
+              message: 'Navega con useGuardedRouter: sin él, un doble toque abre dos pantallas.',
+            },
+          ],
           patterns: [
             {
               group: [

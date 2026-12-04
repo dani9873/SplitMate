@@ -1,22 +1,22 @@
 {
   "light": {
-    "teal": { "tile": "#D3ECE6", "ink": "#0B5247" },
-    "coral": { "tile": "#FADDD2", "ink": "#8A2E12" },
-    "amber": { "tile": "#F8E8C2", "ink": "#6B4700" },
-    "plum": { "tile": "#E8DBF1", "ink": "#5A2A75" },
-    "sky": { "tile": "#D9E8F6", "ink": "#1D4E7A" },
-    "olive": { "tile": "#E2EACB", "ink": "#46530F" },
-    "rose": { "tile": "#F7D9E2", "ink": "#8A1F44" },
-    "slate": { "tile": "#DFE3E8", "ink": "#37424F" }
+    "teal": { "tile": "#0F7A69", "ink": "#FFFFFF" },
+    "coral": { "tile": "#B8482A", "ink": "#FFFFFF" },
+    "amber": { "tile": "#8F6200", "ink": "#FFFFFF" },
+    "plum": { "tile": "#7B3F9E", "ink": "#FFFFFF" },
+    "sky": { "tile": "#2367A6", "ink": "#FFFFFF" },
+    "olive": { "tile": "#5C6B14", "ink": "#FFFFFF" },
+    "rose": { "tile": "#AD2F5B", "ink": "#FFFFFF" },
+    "slate": { "tile": "#4E5B6B", "ink": "#FFFFFF" }
   },
   "dark": {
-    "teal": { "tile": "#173B36", "ink": "#8FE0CF" },
-    "coral": { "tile": "#44241A", "ink": "#FFB59C" },
-    "amber": { "tile": "#3D3012", "ink": "#F5CF7A" },
-    "plum": { "tile": "#35233F", "ink": "#D9B3EE" },
-    "sky": { "tile": "#1A2D40", "ink": "#A9CDF2" },
-    "olive": { "tile": "#2C3317", "ink": "#C9D98F" },
-    "rose": { "tile": "#42202B", "ink": "#F5A9C0" },
-    "slate": { "tile": "#262E36", "ink": "#C3CCD6" }
+    "teal": { "tile": "#6FD3C0", "ink": "#06231E" },
+    "coral": { "tile": "#FFA489", "ink": "#35100A" },
+    "amber": { "tile": "#F2C45C", "ink": "#2A1C00" },
+    "plum": { "tile": "#D2A8EA", "ink": "#271033" },
+    "sky": { "tile": "#8FC1F0", "ink": "#06213A" },
+    "olive": { "tile": "#BFD274", "ink": "#1D2303" },
+    "rose": { "tile": "#F59BB6", "ink": "#380A1A" },
+    "slate": { "tile": "#B4C0CD", "ink": "#151D27" }
   }
 }
