@@ -732,3 +732,55 @@ $$;
 
 revoke all on function public.sync_push_v2(jsonb) from public, anon, authenticated, service_role;
 grant execute on function public.sync_push_v2(jsonb) to authenticated;
+
+-- =============================================================================================
+-- 3. Segunda barrera en la tabla
+-- =============================================================================================
+
+-- Repite la regla de can_edit_movement en la tabla, por si un error futuro en sync_apply_* dejara
+-- pasar una escritura. Solo mira a quien escribe por la API (authenticated, anon): postgres, las
+-- RPC SECURITY DEFINER y las cascadas pasan. Las líneas (pagadores y partes) miran el creador de su
+-- gasto, también al insertarlas: sumar una línea a un gasto ajeno es editarlo.
+create function private.check_movement_edit()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_creator uuid;
+begin
+  if current_user not in ('authenticated', 'anon') then
+    return new;
+  end if;
+  if tg_table_name in ('expense_payers', 'expense_splits') then
+    if tg_op = 'UPDATE' and old.expense_id is distinct from new.expense_id then
+      raise exception 'Una línea no cambia de gasto' using errcode = 'insufficient_privilege';
+    end if;
+    select e.created_by into v_creator from public.expenses e where e.id = new.expense_id;
+  else
+    v_creator := old.created_by;
+  end if;
+  -- group_id no cambia (sync_apply_* lo rechaza): new.group_id es el del movimiento.
+  if not private.can_edit_movement(new.group_id, v_creator) then
+    raise exception 'Solo quien lo creó o el dueño del grupo lo cambian'
+      using errcode = 'insufficient_privilege';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger expenses_edit_permission
+  before update on public.expenses
+  for each row execute function private.check_movement_edit();
+create trigger transfers_edit_permission
+  before update on public.transfers
+  for each row execute function private.check_movement_edit();
+create trigger expense_payers_edit_permission
+  before insert or update on public.expense_payers
+  for each row execute function private.check_movement_edit();
+create trigger expense_splits_edit_permission
+  before insert or update on public.expense_splits
+  for each row execute function private.check_movement_edit();
+
+revoke all on function private.check_movement_edit()
+  from public, anon, authenticated, service_role;

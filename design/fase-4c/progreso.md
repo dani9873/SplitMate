@@ -6,7 +6,7 @@ Rama `fase-4c-permisos`. Diseño en `diseno.md` y tareas en `plan.md`.
 - [x] Aprobación del usuario (2026-12-03: tareas 1 a 7, servidor)
 - [x] Tarea 1: columna `created_by`, relleno y trigger del creador
 - [x] Tarea 2: permiso sobre movimientos y `sync_push_v2`
-- [ ] Tarea 3: segunda barrera en la tabla
+- [x] Tarea 3: segunda barrera en la tabla
 - [ ] Tarea 4: nombres de miembros y «soy yo»
 - [ ] Tarea 5: `group_history`
 - [ ] Tarea 6: supresión del nombre (operador)
@@ -31,5 +31,7 @@ Rama `fase-4c-permisos`. Diseño en `diseno.md` y tareas en `plan.md`.
   la fila y `sync_apply_*` responde «no existe». No escribe nada y no revela que la fila existe.
 - Un gasto eliminado se envía con `payers` y `splits` vacíos (regla de la 4a); restaurar vuelve a
   mandar las líneas.
+- `002-ajeno-y-miembro` probaba que un miembro editaba y borraba un gasto ajeno (comportamiento de
+  la 4b). Ahora prueba lo contrario y que sí edita lo que anotó él.
 
-**Siguiente paso:** tarea 3 (segunda barrera en la tabla).
+**Siguiente paso:** tarea 4 (nombres de miembros y «soy yo»).

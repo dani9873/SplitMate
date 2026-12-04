@@ -2,7 +2,7 @@
 -- pone el servidor, el relleno sale de change_log y solo el creador o el dueño cambian un
 -- movimiento. En el mundo de prueba, Ana es dueña de viaje y Beto es miembro con cuenta.
 begin;
-select plan(52);
+select plan(58);
 
 select tests.crear_mundo();
 
@@ -311,6 +311,33 @@ select is(j ->> 'status' || '/' || (j ->> 'reason') || '/' || (j ->> 'field'),
 select tests.autenticar_como_anon();
 select throws_ok($$ select public.sync_push_v2('[]'::jsonb) $$, '42501', null,
   'anon no ejecuta sync_push_v2');
+reset role;
+
+-- 4. Segunda barrera en la tabla --------------------------------------------------------------
+-- Si un error futuro en sync_apply_* dejara pasar una escritura, el trigger check_movement_edit la
+-- frena. Se imita escribiendo como authenticated con la marca de sync_push puesta a mano.
+select tests.autenticar_como(tests.id('beto'));
+select throws_ok(
+  $$ update public.transfers set amount = 1, group_amount = 1 where id = tests.u(230) $$,
+  '42501', null, 'la tabla frena a B editando una transferencia de A');
+select throws_ok(
+  $$ update public.expenses set title = 'Otro' where id = tests.id('gasto_viaje') $$,
+  '42501', null, 'la tabla frena a B editando un gasto de A');
+select throws_ok(
+  $$ update public.expense_splits set deleted_at = null where id = tests.id('parte_viaje_ana') $$,
+  '42501', null, 'la tabla frena a B restaurando una parte de un gasto de A');
+select throws_ok(
+  $$ insert into public.expense_payers (id, group_id, expense_id, member_id, amount, group_amount)
+     values (tests.u(250), tests.id('viaje'), tests.id('gasto_viaje'), tests.id('viaje_beto'), 1, 1) $$,
+  '42501', null, 'la tabla frena a B sumando un pagador a un gasto de A');
+select lives_ok(
+  $$ update public.expenses set notes = 'Del aeropuerto' where id = tests.u(200) $$,
+  'la tabla deja a B editar su propio gasto');
+reset role;
+select tests.autenticar_como(tests.id('ana'));
+select lives_ok(
+  $$ update public.transfers set occurred_on = '2026-10-13' where id = tests.id('transf_viaje') $$,
+  'y a la dueña editar uno sin creador');
 reset role;
 
 -- Ex miembro: sin acceso, ni siquiera lo suyo. Al volver con un enlace, recupera el permiso.
