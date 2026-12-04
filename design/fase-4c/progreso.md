@@ -39,6 +39,10 @@ Rama `fase-4c-permisos`. Diseño en `diseno.md` y tareas en `plan.md`.
   `history_label`), con `EXECUTE` solo para `authenticated`. La primera entrada de una entidad no
   trae `changes` (no hay anterior con qué comparar). Las entradas `access` llevan en `label` el
   miembro de la cuenta afectada y su rol.
+- `compartir.int` (motor contra PGlite con las migraciones del servidor) tenía tres pruebas en las
+  que B editaba un gasto de A. Ahora B edita un gasto que anotó él (y A, dueña, lo modera). Lo
+  detectó el CI: en las tareas 2 a 6 no se corrió Jest antes del commit, solo pgTAP, typecheck y
+  lint. Desde aquí se corre todo.
 
 ## Dry-run del push n.º 1 (2026-12-03)
 
