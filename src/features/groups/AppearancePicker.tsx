@@ -43,7 +43,7 @@ export function AppearancePicker({
             onPress={() => onEmojiChange(null)}
             className={cn(
               'h-12 w-12 items-center justify-center rounded-xl border-2',
-              emoji === null ? 'border-primary' : 'border-transparent',
+              emoji === null ? 'border-fg' : 'border-transparent',
             )}
             style={{ backgroundColor: swatch.tile }}
           >
@@ -60,7 +60,7 @@ export function AppearancePicker({
               onPress={() => onEmojiChange(option)}
               className={cn(
                 'h-12 w-12 items-center justify-center rounded-xl border-2',
-                emoji === option ? 'border-primary' : 'border-transparent bg-surface-muted',
+                emoji === option ? 'border-fg' : 'border-transparent bg-surface-muted',
               )}
               // El elegido muestra cómo quedará el ícono: sobre el color del grupo.
               style={emoji === option ? { backgroundColor: swatch.tile } : undefined}

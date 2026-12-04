@@ -60,6 +60,15 @@ describe.each<ColorScheme>(['light', 'dark'])('contraste AA en tema %s', (scheme
     const swatch = groupPalette[scheme][color];
     expect(contrast(swatch.ink, swatch.tile)).toBeGreaterThanOrEqual(TEXT);
   });
+
+  // El color del grupo debe distinguirse de la pantalla y de las tarjetas donde aparece.
+  it.each(
+    GROUP_COLORS.flatMap((color) =>
+      (['background', 'surface'] as const).map((bg) => [color, bg] as const),
+    ),
+  )('el color de grupo %s se distingue de %s', (color, bg) => {
+    expect(contrast(groupPalette[scheme][color].tile, colors[bg])).toBeGreaterThanOrEqual(GRAPHIC);
+  });
 });
 
 it('calcula el contraste de referencia de WCAG', () => {
